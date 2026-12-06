@@ -32,8 +32,13 @@ function searchOn(w: Worker, cw: CoachWorld, opts: CoachOptions): Promise<Search
 chrome.runtime.onMessage.addListener((msg: { type?: string; cw?: CoachWorld; opts?: CoachOptions }, _sender: unknown, send: (r: unknown) => void) => {
   if (msg?.type !== "offscreen-search" || !msg.cw || !msg.opts) return;
   const { cw, opts } = msg;
+  const t0 = performance.now();
   Promise.all(workers.map((w, i) => searchOn(w, cw, { ...opts, seed: `${opts.seed}-${i}` })))
-    .then((results) => send({ ok: true, advice: coachAdviceFrom(cw, opts, results), cores }))
+    .then((results) => {
+      const t1 = performance.now();
+      const advice = coachAdviceFrom(cw, opts, results);
+      send({ ok: true, advice, cores, ms: { workers: Math.round(t1 - t0), merge: Math.round(performance.now() - t1) } });
+    })
     .catch((err) => send({ ok: false, error: String((err as Error)?.message ?? err) }));
   return true;
 });

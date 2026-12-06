@@ -7,7 +7,7 @@
  * overwritten from the snapshot. Cards the viewer cannot see get arbitrary copies from the rest of that
  * player's list — the coach's search re-deals all of them from the viewer's information set anyway.
  */
-import { LocalEngine, createMatchState, createPlayerId, getEffectivePowerFromCatalog, recomputeActiveEffects, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
+import { LocalEngine, createMatchState, createPlayerId, getEffectivePowerFromCatalog, getEffectiveRules, recomputeActiveEffects, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
 import { getCatalog, toEngineDeckList, type Deck } from "@cpai/core";
 import { coachKey } from "@cpai/core/protocol";
 import { decideBotCommand, ensureRegistry } from "../decide.ts";
@@ -415,6 +415,15 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
       if (!card) return;
       card.meta.faceDown = !!c.faceDown;
       card.meta.spent = !!c.exhausted;
+      // Gear on a face-up Legend (e.g. Arasaka Emergency Radioport on River Ward): in the engine it lies in the
+      // field zone, attached to the Legend.
+      for (const a of c.attachments ?? []) {
+        const ac = typeof a === "string" ? { id: a } : a;
+        const gear = place(takeKnown(ac), "field", ac);
+        if (!gear) continue;
+        gear.meta.attachedToId = card.instanceId as never;
+        card.meta.attachedGearIds.push(gear.instanceId as never);
+      }
     });
     for (const c of sp.trash ?? []) place(takeKnown(c), "trash", c);
     // Hand: yours by identity; the rival's only as a count.
@@ -471,6 +480,8 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
       const die = s.G.gigDice[dieId]!;
       die.location = "gigArea";
       die.faceValue = d.value ?? 1;
+      // In the engine a Gig belongs to whoever holds it now (a stolen die changes owner).
+      die.ownerId = pid as never;
       (s.G.players[pid]!.gigArea as string[]).push(dieId);
     }
   }
@@ -526,6 +537,41 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
         abilityIndex: 0,
       } as never);
     }
-  if (!legalActions(s, activePid as PlayerId).length) return { ok: false, reason: "No move found" };
+  // Which Units can still attack this turn: the site says it for each Unit (canDeclareAttackThisTurn). Things the
+  // table cannot show are set to agree with it: a Program played this turn (some Units attack only then), or a
+  // "can't attack" for the rest of this turn (an effect, or a Unit that was readied after it attacked).
+  if (phase === "main") {
+    const activeKey = Object.keys(pidOf).find((k) => pidOf[k] === activePid);
+    const attackers = () =>
+      new Set(
+        legalActions(s, activePid as PlayerId)
+          .filter((a) => a.move === "attackRival" || a.move === "attackUnit")
+          .map((a) => (a.args as { attackerId?: string } | undefined)?.attackerId),
+      );
+    let can = attackers();
+    for (const c of players[activeKey ?? ""]?.field ?? []) {
+      if (typeof c.canDeclareAttackThisTurn !== "boolean" || !c.id || c.exhausted) continue;
+      const id = [...simIdOf].find(([, sim]) => sim === c.id)?.[0];
+      if (!id || s.G.cardIndex[id]?.zone !== "field") continue;
+      if (c.canDeclareAttackThisTurn && !can.has(id)) {
+        if (getEffectiveRules(s, id).includes("requiresProgramPlayedThisTurn" as never)) {
+          const played = (tm.playedCardTypesThisTurn as Record<string, string[]>)[activePid] ?? [];
+          (tm.playedCardTypesThisTurn as Record<string, string[]>)[activePid] = [...played, "program"];
+        } else s.G.cardIndex[id]!.meta.hasLag = false;
+        can = attackers();
+      } else if (!c.canDeclareAttackThisTurn && can.has(id)) {
+        s.G.activeEffects.push({ id: `e${s.G.nextEffectId++}`, sourceCardId: id as never, targetCardId: id as never, kind: "grantRule", rule: "cantAttack", duration: "turn", origin: "imperative", abilityIndex: 0 } as never);
+        can = attackers();
+      }
+    }
+  }
+  const moves = legalActions(s, activePid as PlayerId);
+  if (!moves.length) return { ok: false, reason: "No move found" };
+  // No END TURN on the site (e.g. a Unit that must attack this turn, from an effect the table does not show):
+  // the coach does not offer Pass Turn.
+  const primary = snap.controls?.primaryActions;
+  if (phase === "main" && !activeSim && Array.isArray(primary) && !primary.includes("end_turn") && moves.some((m) => m.move !== "passPhase")) {
+    return withNotes({ ok: true, state: s, viewer, simIdOf, only: moves.filter((m) => m.move !== "passPhase").map((m) => coachKey(m.move, m.args)) });
+  }
   return withNotes({ ok: true, state: s, viewer, simIdOf });
 }

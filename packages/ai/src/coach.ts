@@ -250,6 +250,8 @@ export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: Sea
       s = settle(s, rand);
       const turn = actorOf(s);
       if (!turn || turn.pid !== viewer || step.actor !== cw.viewer) break;
+      // A step that would only put a Gear on a Legend that never fights ends the plan (never shown).
+      if (!RAW_EVAL && leadsToIdleGear(s, viewer, step.action)) break;
       plan.push(describe(s, viewer, step.action).label);
       if (step.action.move === "passPhase" && s.G.gamePhase === "main" && !s.G.attackState) break;
       s = applyAction(s, viewer, step.action);

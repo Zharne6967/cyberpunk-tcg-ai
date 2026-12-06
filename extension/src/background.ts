@@ -14,6 +14,8 @@ declare const chrome: any;
 
 const SITE = ["https://cyberpunk-tcg-sim.online/*", "https://*.cyberpunk-tcg-sim.online/*"];
 const DAY = 24 * 60 * 60 * 1000;
+/** Timings in the service worker's console (tests). */
+const DEBUG = false;
 /** Thinking time per decision (setting in the extension button). */
 const THINK = { fast: 1500, normal: 3000, deep: 8000 } as const;
 type Think = keyof typeof THINK;
@@ -112,7 +114,9 @@ function ensureOffscreen(): Promise<boolean> {
 async function search(cw: CoachWorld, opts: CoachOptions): Promise<{ advice: ReturnType<typeof coachAdvice>; cores: number }> {
   if (await ensureOffscreen()) {
     try {
-      const r = (await chrome.runtime.sendMessage({ type: "offscreen-search", cw, opts })) as { ok?: boolean; advice?: ReturnType<typeof coachAdvice>; cores?: number } | undefined;
+      const t0 = performance.now();
+      const r = (await chrome.runtime.sendMessage({ type: "offscreen-search", cw, opts })) as { ok?: boolean; advice?: ReturnType<typeof coachAdvice>; cores?: number; ms?: { workers: number; merge: number } } | undefined;
+      if (DEBUG) console.warn("[coach] offscreen", Math.round(performance.now() - t0), "ms", JSON.stringify(r?.ms));
       if (r?.ok && r.advice) return { advice: r.advice, cores: r.cores ?? 1 };
     } catch (err) {
       console.warn("[coach] offscreen search failed", err);
@@ -127,12 +131,17 @@ async function advise(msg: { snapshot?: unknown; previous?: unknown[] }) {
   const { myDeck, think } = (await chrome.storage.local.get({ myDeck: null, think: "normal" })) as { myDeck: Deck | null; think: Think };
   const meta = await storedMeta();
   void refreshMeta();
+  const t0 = performance.now();
   const r = convertSimSnapshot(msg.snapshot as never, "ext", (msg.previous ?? []) as never, undefined, { mine: myDeck, meta });
   if (!r.ok) return { ok: false, reason: r.reason };
+  const t1 = performance.now();
   const timeMs = THINK[think] ?? THINK.normal;
   const cw: CoachWorld = { stateID: 0, viewer: r.viewer as string, world: r.state, remembered: [] };
   const { advice, cores } = await search(cw, { iterations: 50_000, timeMs, seed: `ext-${++n}`, ...(r.only ? { only: r.only } : {}) });
-  return { ok: true, advice, notes: r.notes ?? [], cores };
+  // Where the time went (shown in the box details): reading the table, searching.
+  const took = { read: Math.round(t1 - t0), search: Math.round(performance.now() - t1) };
+  if (DEBUG) console.warn("[coach] advise", JSON.stringify(took));
+  return { ok: true, advice, notes: r.notes ?? [], cores, took };
 }
 
 chrome.runtime.onMessage.addListener((msg: { type?: string; snapshot?: unknown; previous?: unknown[]; text?: string }, _sender: unknown, sendResponse: (r: unknown) => void) => {

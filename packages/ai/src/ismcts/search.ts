@@ -1,5 +1,18 @@
 import { SeededRNG, buildPlayerPrompt, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
 import { actorOf, applyAction, legalActions, perceivedKey, rawKey, type Action } from "./actions.ts";
+import { RAW_EVAL } from "./evaluation.ts";
+import { isIdleGearMove, leadsToIdleGear } from "./idle-gear.ts";
+
+/**
+ * Moves the search considers: Gear put on a Legend that never fights (idle-gear.ts) is left out while there
+ * is anything else, for both players — no line of play (and no plan shown to the player) wastes a Gear so.
+ * At the root the player's own follow-up choices are looked at too (e.g. River Ward's ability with no Unit).
+ */
+function searchActions(s: MatchState, pid: PlayerId, actions: Action[], root: boolean): Action[] {
+  if (RAW_EVAL || actions.length < 2) return actions;
+  const kept = actions.filter((a) => !(root ? leadsToIdleGear(s, pid, a) : isIdleGearMove(s, a)));
+  return kept.length ? kept : actions;
+}
 import { determinize, informationSet, type InformationSet } from "./determinize.ts";
 import { DEFAULT_PLAYOUT, playout, policyAction, type PlayoutOptions } from "./playout.ts";
 
@@ -105,7 +118,7 @@ export function ismctsSearch(
   const info: InformationSet = informationSet(state, viewer, remembered);
 
   const rootPrompt = buildPlayerPrompt(state, viewer);
-  const rootActions = legalActions(state, viewer, rootPrompt, rand);
+  const rootActions = searchActions(state, viewer, legalActions(state, viewer, rootPrompt, rand), true);
   if (rootActions.length <= 1) {
     return {
       stats: rootActions.map((a) => ({ key: rawKey(a), action: a, visits: 1, value: 0.5 })),
@@ -121,7 +134,7 @@ export function ismctsSearch(
   let iterations = 0;
 
   for (; iterations < opts.iterations; iterations++) {
-    if ((iterations & 7) === 0 && performance.now() > deadline) break;
+    if (performance.now() > deadline) break;
     let s = determinize(state, info, rng);
     let previousActive = s.G.turnMetadata.activePlayerId as string;
     let node = root;
@@ -133,7 +146,7 @@ export function ismctsSearch(
       const isRoot = node === root && path.length === 0;
       const turn = isRoot ? { pid: viewer, prompt: rootPrompt } : actorOf(s);
       if (!turn) break;
-      const actions = isRoot ? rootActions : legalActions(s, turn.pid, turn.prompt, rand);
+      const actions = isRoot ? rootActions : searchActions(s, turn.pid, legalActions(s, turn.pid, turn.prompt, rand), false);
       if (actions.length === 0) break;
       if (actions.length === 1) {
         // Forced step: follow it without creating a decision node.

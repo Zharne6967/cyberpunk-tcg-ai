@@ -1,0 +1,213 @@
+/**
+ * Does the extension read the table right? Positions from bot games in our engine are written out the way
+ * cyberpunk-tcg-sim.online shows them to the player (its snapshot, after the extension's page script),
+ * read back with convertSimSnapshot, and compared with the original: the moves the player has (by card,
+ * zone and die), the power of every card on the table, Gigs, Eddies and hands.
+ *
+ *   pnpm roundtrip --games 40 [--deck docs/ratings/johnny-royce-river.txt] [--examples 5]
+ */
+import { readFileSync } from "node:fs";
+import { LocalEngine, createMatchState, createPlayerId, getEffectivePowerFromCatalog, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
+import { deckFromText, getCatalog, toEngineDeckList, type Deck } from "@cpai/core";
+import { coachKey } from "@cpai/core/protocol";
+import { decideBotCommand, ensureRegistry } from "../../../packages/ai/src/decide.ts";
+import { actorOf, legalActions, type Action } from "../../../packages/ai/src/ismcts/actions.ts";
+import { convertSimSnapshot } from "../../../packages/ai/src/external/ctcg-sim.ts";
+import type { SimCard, SimSnapshot } from "../../../packages/ai/src/external/ctcg-sim-rules.ts";
+import type { SimMeta } from "../../../packages/ai/src/external/sim-meta.ts";
+import meta from "../../../data/meta/sim-meta.json" with { type: "json" };
+
+const cat = () => getCatalog().engineCatalog;
+type Def = { slug: string; name: string; displayName?: string; type: string };
+const def = (s: MatchState, id: string) => cat().get(s.G.cardIndex[id]!.definitionId) as unknown as Def;
+const sim = (slug: string) => slug.replace(/-/g, "_");
+const TYPE: Record<string, string> = { unit: "Unit", gear: "Gear", program: "Program", legend: "Legend" };
+
+/** The position as the site would show it to `viewer` (fields the extension's page script keeps). */
+export function toSimSnapshot(s: MatchState, viewer: string, decks: Record<string, Deck>, firstOwner: Map<string, string> = new Map()): SimSnapshot {
+  const rival = Object.keys(s.G.players).find((p) => p !== viewer)!;
+  const key: Record<string, string> = { [viewer]: "player1", [rival]: "player2" };
+  const card = (id: string, extra: Partial<SimCard> = {}): SimCard => {
+    const d = def(s, id);
+    return { id, cardId: sim(d.slug), name: d.displayName ?? d.name, type: TYPE[d.type] ?? d.type, faceDown: false, ...extra };
+  };
+  const pending = s.G.turnMetadata.pendingChoice as { type?: string; payload?: { allowedDieIds?: string[] } } | undefined;
+  const players: SimSnapshot["players"] = {};
+  const active = s.G.turnMetadata.activePlayerId as string;
+  const canAttack = new Set(
+    legalActions(s, active as PlayerId)
+      .filter((a) => a.move === "attackRival" || a.move === "attackUnit")
+      .map((a) => (a.args as { attackerId?: string } | undefined)?.attackerId),
+  );
+  for (const [pid, p] of Object.entries(s.G.players)) {
+    const z = p.zones as unknown as Record<string, string[]>;
+    const mine = pid === viewer;
+    const field = z.field!.filter((id) => !s.G.cardIndex[id]!.meta.attachedToId).map((id) => {
+      const m = s.G.cardIndex[id]!.meta;
+      return card(id, {
+        zone: "field",
+        exhausted: m.spent,
+        canDeclareAttackThisTurn: pid === active && canAttack.has(id),
+        power: getEffectivePowerFromCatalog(s, id, cat()),
+        effects: m.hasLag ? ["lag"] : [],
+        attachments: m.attachedGearIds.map((g) => card(g as string, { zone: "field", power: getEffectivePowerFromCatalog(s, g as string, cat()) })),
+      });
+    });
+    players[key[pid]!] = {
+      id: key[pid],
+      hand: mine ? z.hand!.map((id) => card(id, { zone: "hand" })) : z.hand!.map((_, i) => ({ id: `${key[pid]}:hand:hidden:${i}`, faceDown: true, zone: "hand" })),
+      handCount: z.hand!.length,
+      field,
+      legends: z.legendArea!.map((id, i) => {
+        const m = s.G.cardIndex[id]!.meta;
+        return m.faceDown
+          ? { id, faceDown: true, exhausted: m.spent, slotIndex: i, zone: "legend" }
+          : card(id, { zone: "legend", exhausted: m.spent, slotIndex: i, attachments: m.attachedGearIds.map((g) => card(g as string, { zone: "field" })) });
+      }),
+      eddies: z.eddieArea!.map((id) => {
+        const m = s.G.cardIndex[id]!.meta;
+        return m.faceDown === false ? card(id, { zone: "eddie", exhausted: m.spent }) : { id, faceDown: true, exhausted: m.spent, zone: "eddie" };
+      }),
+      trash: z.trash!.map((id) => card(id, { zone: "trash" })),
+      deckCount: z.deck!.length,
+      dicePool: (p.fixerArea as string[]).map((d) => {
+        const die = s.G.gigDice[d]!;
+        return { id: d, label: String(die.dieType).toLowerCase(), sides: Number(String(die.dieType).slice(1)), available: true, canRoll: mine && pending?.type === "gainGig" && (pending.payload?.allowedDieIds ?? []).includes(d) };
+      }),
+      gigDice: (p.gigArea as string[]).map((d) => {
+        const die = s.G.gigDice[d]!;
+        return { id: d, label: String(die.dieType).toLowerCase(), sides: Number(String(die.dieType).slice(1)), value: die.faceValue, originalOwnerId: key[firstOwner.get(d) ?? (die.ownerId as string)] };
+      }),
+      soldCardThisTurn: !!p.soldThisTurn,
+      calledLegendThisTurn: !!p.calledLegendThisTurn,
+    };
+  }
+  const sel = (d: Deck) => ({ deckLegendIds: d.legends.map(sim), deckCardQuantities: Object.fromEntries(Object.entries(d.main).map(([k, n]) => [sim(k), n])) });
+  const start = pending?.type === "gainGig";
+  return {
+    room: { mode: "solo", matchCategory: "private", isPublicLobby: false, isQuickPlayRoom: false, joinCode: null, deckSelections: { player1: sel(decks[viewer]!), player2: sel(decks[rival]!) } },
+    self: { playerId: "player1", role: "player", isSpectator: false },
+    game: {
+      stage: "player_turn",
+      turnStep: start ? "ready_roll" : "play",
+      turnStepLabel: start ? "Start Phase" : "Main Phase",
+      turnNumber: s.G.turnMetadata.turnNumber,
+      activePlayerId: key[s.G.turnMetadata.activePlayerId as string],
+      firstPlayerId: key[Object.entries(s.G.players).find(([, p]) => p.firstPlayer)?.[0] ?? viewer],
+      playerOrder: ["player1", "player2"],
+      overtime: !!s.G.overtime,
+      winnerId: null,
+    },
+    players,
+    controls: { pending: null, primaryActions: !start && legalActions(s, active as PlayerId).some((a) => a.move === "passPhase") ? ["end_turn"] : [] },
+  };
+}
+
+/** A move by what it does: card slugs and zones, die types and values, face-down Legends by slot. */
+function sig(s: MatchState, a: Action): string {
+  const show = (v: unknown): string => {
+    if (Array.isArray(v)) return `[${v.map(show).sort().join(",")}]`;
+    if (typeof v !== "string") return JSON.stringify(v);
+    const c = s.G.cardIndex[v];
+    if (c) {
+      if (c.zone === "legendArea" && c.meta.faceDown) {
+        const z = (s.G.players[c.ownerId as string]!.zones as unknown as Record<string, string[]>).legendArea!;
+        return `facedown-legend#${z.indexOf(v)}`;
+      }
+      return `${def(s, v).slug}@${c.zone}${c.meta.spent ? "/spent" : ""}`;
+    }
+    const d = s.G.gigDice[v];
+    if (d) return `${d.dieType}=${d.faceValue}@${d.location}`;
+    return v;
+  };
+  const args = Object.entries(a.args ?? {})
+    .sort(([x], [y]) => x.localeCompare(y))
+    .map(([k, v]) => `${k}:${show(v)}`);
+  return `${a.move}(${args.join(" ")})`;
+}
+
+function table(s: MatchState, viewer: string): string[] {
+  const out: string[] = [];
+  for (const [pid, p] of Object.entries(s.G.players)) {
+    const who = pid === viewer ? "you" : "rival";
+    const z = p.zones as unknown as Record<string, string[]>;
+    for (const id of z.field!) out.push(`${who} field ${def(s, id).slug} power ${getEffectivePowerFromCatalog(s, id, cat())}${s.G.cardIndex[id]!.meta.spent ? " spent" : ""}${s.G.cardIndex[id]!.meta.hasLag ? " lag" : ""}`);
+    out.push(`${who} gigs ${(p.gigArea as string[]).map((d) => `${s.G.gigDice[d]!.dieType}=${s.G.gigDice[d]!.faceValue}`).sort().join(" ")}`);
+    out.push(`${who} eddies ready ${p.eddies} spent ${p.spentEddies} hand ${z.hand!.length} deck ${z.deck!.length} trash ${z.trash!.length}`);
+    out.push(`${who} legends ${z.legendArea!.map((id) => (s.G.cardIndex[id]!.meta.faceDown ? "?" : def(s, id).slug) + (s.G.cardIndex[id]!.meta.spent ? "/spent" : "")).join(" ")}`);
+  }
+  return out.sort();
+}
+
+const diff = (a: string[], b: string[]) => {
+  const count = (xs: string[]) => xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>());
+  const ca = count(a);
+  const cb = count(b);
+  const missing = [...ca].filter(([k, n]) => (cb.get(k) ?? 0) < n).map(([k]) => k);
+  const extra = [...cb].filter(([k, n]) => (ca.get(k) ?? 0) < n).map(([k]) => k);
+  return { missing, extra };
+};
+
+const args: Record<string, string> = {};
+for (let i = 2; i < process.argv.length; i++) {
+  const a = process.argv[i]!;
+  if (a.startsWith("--")) args[a.slice(2)] = process.argv[i + 1] && !process.argv[i + 1]!.startsWith("--") ? process.argv[++i]! : "true";
+}
+ensureRegistry();
+const seen = new Set<string>();
+const metaDecks: Deck[] = [...(meta as unknown as SimMeta).decks]
+  .filter((d) => (seen.has(d.legends.join()) ? false : (seen.add(d.legends.join()), true)))
+  .map((d, i) => ({ id: `meta-${i}`, name: d.name, legends: d.legends, main: d.main }));
+const mine = args.deck ? deckFromText(readFileSync(args.deck, "utf8"), { id: "yours" }) : null;
+const pool = mine ? [mine, ...metaDecks] : metaDecks;
+const games = Number(args.games ?? 40);
+let positions = 0;
+const problems = new Map<string, { n: number; example: string }>();
+const note = (kind: string, example: string) => {
+  const cur = problems.get(kind) ?? { n: 0, example };
+  cur.n++;
+  problems.set(kind, cur);
+};
+for (let g = 0; g < games; g++) {
+  const dA = pool[g % pool.length]!;
+  const dB = pool[(g * 7 + 3) % pool.length]!;
+  const p1 = createPlayerId("p1");
+  const p2 = createPlayerId("p2");
+  const engine = new LocalEngine(createMatchState({ players: [{ id: p1, name: "p1" }, { id: p2, name: "p2" }], catalog: cat(), deckLists: [toEngineDeckList(dA, "p1"), toEngineDeckList(dB, "p2")], seed: `rt-${g}` }));
+  const decks = { p1: dA, p2: dB } as Record<string, Deck>;
+  // The engine moves a stolen die to its new owner; the site keeps the original owner (originalOwnerId).
+  const firstOwner = new Map(Object.values(engine.getState().G.gigDice).map((d) => [d.id as string, d.ownerId as string]));
+  for (let step = 0; step < 1500; step++) {
+    const s = engine.getState();
+    if (s.G.gameEnded) break;
+    const turn = actorOf(s);
+    if (!turn) break;
+    const pc = s.G.turnMetadata.pendingChoice as { type?: string } | undefined;
+    const atDecision = s.G.gamePhase !== "setup" && !s.G.attackState && (turn.pid as string) === (s.G.turnMetadata.activePlayerId as string) && (!pc || pc.type === "gainGig");
+    if (atDecision && step % 2 === 0) {
+      positions++;
+      const viewer = turn.pid as string;
+      const snap = toSimSnapshot(s, viewer, decks, firstOwner);
+      const conv = convertSimSnapshot(snap, `rt-${g}-${step}`);
+      if (!conv.ok) note(`not read: ${conv.reason}`, `${dA.name} vs ${dB.name}, turn ${s.G.turnMetadata.turnNumber}`);
+      else {
+        const orig = legalActions(s, turn.pid).map((a) => sig(s, a));
+        const allowed = conv.only ? new Set(conv.only) : null;
+        const back = legalActions(conv.state, conv.viewer)
+          .filter((a) => !allowed || allowed.has(coachKey(a.move, a.args)))
+          .map((a) => sig(conv.state, a));
+        const m = diff(orig, back);
+        for (const x of m.missing) note(`move missing: ${x.replace(/\(.*/, "")}`, x);
+        for (const x of m.extra) note(`extra move: ${x.replace(/\(.*/, "")}`, x);
+        const t = diff(table(s, viewer), table(conv.state, conv.viewer as string));
+        for (const x of t.missing) note(`table differs: ${x.split(" ").slice(0, 2).join(" ")}`, `real: ${x} | read: ${t.extra.find((y) => y.split(" ").slice(0, 3).join(" ") === x.split(" ").slice(0, 3).join(" ")) ?? t.extra.join("; ")}`);
+      }
+    }
+    const d = decideBotCommand(s, turn.pid, "greedy", `rt-${g}-${step}`);
+    if (!d || !engine.processCommand({ commandID: `c${step}`, move: d.move as never, input: d.args ? { args: d.args } : undefined }, turn.pid).success) break;
+  }
+}
+console.log(`${games} games, ${positions} positions read back.`);
+const rows = [...problems].sort((a, b) => b[1].n - a[1].n);
+if (!rows.length) console.log("No differences.");
+for (const [k, v] of rows.slice(0, Number(args.examples ?? 30))) console.log(`${String(v.n).padStart(5)}  ${k}\n       e.g. ${v.example.slice(0, 300)}`);

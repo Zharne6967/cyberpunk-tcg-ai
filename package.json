@@ -29,7 +29,8 @@
     "sim-meta": "tsx tools/sim/src/sim-meta.ts",
     "rate": "tsx tools/sim/src/rate.ts",
     "review-tips": "tsx tools/sim/src/review-tips.ts",
-    "audit-coach": "tsx tools/sim/src/audit-coach.ts"
+    "audit-coach": "tsx tools/sim/src/audit-coach.ts",
+    "roundtrip": "tsx tools/sim/src/roundtrip.ts"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
