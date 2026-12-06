@@ -54,6 +54,16 @@ przeciążania serwisu i automatyzacji do manipulowania meczami/rankingiem — n
   `evaluation.ts`, polityka symulacji wybiera inny ruch, Coach nigdy nie pokazuje takiego ruchu, gdy jest coś innego.
   Test regresji: `river-gear-t1.json` (z `CPAI_EVAL_RAW=1` test pada, bez — przechodzi). Okienko: różnica < 3 pkt
   → „≈ As good: …”.
+- **Sprawdzenie wtyczki (2026-12-06/07)**: test w prawdziwym Chrome 158 (osobny profil, `--remote-debugging-pipe` +
+  `Extensions.loadUnpacked`, gra Play vs AI talią gracza przez `sendActionDescriptor` strony, okienko czytane przez
+  DevTools z zamkniętego shadow DOM; skrypty w scratchpadzie sesji) — działa: kolejność, mulligan, kość Giga, faza
+  główna, React Step, 8 rdzeni (~5800 symulacji w 3 s). Znalezione i poprawione: dwie kopie content scriptu w karcie
+  (6 s zamiast 3 s), plan tury z bezczynnym Gearem. `pnpm roundtrip` (`tools/sim/src/roundtrip-lib.ts` + test):
+  pozycje z partii botów zapisane jak snapshot strony, wczytane z powrotem i porównane (ruchy po kartach/strefach/
+  kościach, siła, Gigi, Eddies, ręce). Znalezione: ukradziony Gig = „Unknown Gig die” (silnik zmienia ownerId kości,
+  strona daje originalOwnerId), Gear na Legendzie gubiony, kto może atakować (Program zagrany w tej turze, „can't
+  attack” z efektu) → `canDeclareAttackThisTurn` ze strony, brak END TURN → bez Pass Turn, obniżki kosztu z tej
+  tury → `playCost` ze strony, Legenda usunięta z gry wracała do talii. Teraz: 1902 pozycje z 60 partii, 0 różnic.
 - `pnpm audit-coach`: boty Strong grają listami z mety (i talią gracza), Coach jest pytany jak we wtyczce, jego
   najlepszy ruch przechodzi kontrole: idleGear, redundant (słowo kluczowe, które Unit już ma), noEffect (Program /
   umiejętność bez zmiany na stole), losingAttack (Unit ginie, nic nie zyskane), shortSearch (4x dłuższe liczenie

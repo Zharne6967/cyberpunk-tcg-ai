@@ -7,7 +7,7 @@
  * overwritten from the snapshot. Cards the viewer cannot see get arbitrary copies from the rest of that
  * player's list — the coach's search re-deals all of them from the viewer's information set anyway.
  */
-import { LocalEngine, createMatchState, createPlayerId, getEffectivePowerFromCatalog, getEffectiveRules, recomputeActiveEffects, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
+import { LocalEngine, computeEffectiveCost, createMatchState, createPlayerId, getEffectivePowerFromCatalog, getEffectiveRules, recomputeActiveEffects, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
 import { getCatalog, toEngineDeckList, type Deck } from "@cpai/core";
 import { coachKey } from "@cpai/core/protocol";
 import { decideBotCommand, ensureRegistry } from "../decide.ts";
@@ -443,7 +443,14 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
     }
     // Deck: everything else (its order is unknown to the viewer anyway).
     for (const list of pools.values()) for (const id of list) place(id, "deck");
-    for (const id of legendPool) place(id, "deck");
+    // A Legend on none of the shown places has left the game (Go Solo, then off the field): never in the deck.
+    for (const id of legendPool) place(id, "removedFromGame");
+    // More cards left than the site's deck count: the rest was removed from the game.
+    while (typeof sp.deckCount === "number" && zones.deck!.length > sp.deckCount) {
+      const id = zones.deck!.pop()!;
+      s.G.cardIndex[id]!.zone = "removedFromGame" as never;
+      zones.removedFromGame!.push(id);
+    }
 
     ps.zones = zones as never;
     ps.eddieCardIds = [...zones.eddieArea!] as never;
@@ -537,6 +544,35 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
         abilityIndex: 0,
       } as never);
     }
+  // Cheaper cards this turn (e.g. Alt Cunningham: "Your next Program this turn plays for -1 €$ for each friendly
+  // min Gig"): the site shows the cost to pay now (playCost) for each card in your hand; the difference to our
+  // engine's cost is added back as a reduction for the rest of the turn, once, on cards of that type, colour and cost.
+  if (phase === "main" && !activeSim) {
+    const done = new Set<string>();
+    for (const c of players[me]?.hand ?? []) {
+      if (typeof c.playCost !== "number" || !c.id) continue;
+      const id = [...simIdOf].find(([, sim]) => sim === c.id)?.[0];
+      const d = id ? engineCat.get(s.G.cardIndex[id]!.definitionId) : undefined;
+      if (!id || !d) continue;
+      const diff = computeEffectiveCost(s, id as never, "p1" as PlayerId) - c.playCost;
+      const key = `${d.type}:${d.color}:${d.cost}:${diff}`;
+      if (diff <= 0 || diff > 15 || done.has(key)) continue;
+      done.add(key);
+      s.G.activeEffects.push({
+        id: `e${s.G.nextEffectId++}`,
+        sourceCardId: id as never,
+        targetCardId: id as never,
+        kind: "costModifier",
+        costModifier: { reducer: "flat", amount: diff, min: 0 },
+        appliesTo: { selector: "card", controller: "friendly", zones: ["hand"], cardTypes: [d.type], ...(d.color ? { colors: [d.color] } : {}), minCost: d.cost ?? 0, maxCost: d.cost ?? 0 },
+        playerId: "p1",
+        remainingUses: 1,
+        duration: "turn",
+        origin: "imperative",
+        abilityIndex: 0,
+      } as never);
+    }
+  }
   // Which Units can still attack this turn: the site says it for each Unit (canDeclareAttackThisTurn). Things the
   // table cannot show are set to agree with it: a Program played this turn (some Units attack only then), or a
   // "can't attack" for the rest of this turn (an effect, or a Unit that was readied after it attacked).

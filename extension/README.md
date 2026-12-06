@@ -36,7 +36,7 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   Regulamin strony zabrania pomocy z zewnątrz w meczach, które się liczą („cheats … to manipulate matches,
   rankings … or tournament results”), a gra z obcymi przeciwnikami ma być uczciwa.
 
-## Przycisk wtyczki (wersja 0.1.8)
+## Przycisk wtyczki (wersja 0.1.10)
 - **Coach** — włącz / wyłącz; **Always show details** — szczegóły zawsze rozwinięte.
 - **Thinking time** — ile Coach myśli nad decyzją: Fast 1,5 s, Normal 3 s, Deep 8 s. Liczy na kilku rdzeniach
   procesora naraz (do 8; ukryta strona wtyczki z Web Workerami), więc w 3 s robi kilka razy więcej symulacji niż
@@ -50,7 +50,7 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   i kartami, które rywal już pokazał, i z największym udziałem w grach. W szczegółach okienka widać, którą listę
   przyjął („Rival's list is hidden: the likeliest meta list, …”).
 
-## Okienko (wersja 0.1.8)
+## Okienko (wersja 0.1.10)
 - **▶ co zrobić**: przy wyborze na stronie — dokładnie który przycisk kliknąć („Click CALL L1”, „Click TAKE D4 3”,
   „Click MINUS”, „Click KEEP”), pod spodem ten ruch w oficjalnych terminach; w Main Phase — ruch (np. „Play a Card: …”).
 - **dlaczego**: najwyraźniejsza różnica na stole do Twojej następnej tury względem drugiej opcji (np. „+ Rival's Gigs:
@@ -59,7 +59,7 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Klik w okienko (albo w przycisku wtyczki **Always show details**): plan krok po kroku, wszystkie powody, inne
   opcje z szansami i ich przyciskami, liczba symulacji.
 
-## Co umie (wersja 0.1.8)
+## Co umie (wersja 0.1.10)
 - **React Step**: gdy rywal atakuje — blok ([BLOCKER]), Call a Legend, karta Quick albo PASS; Coach odtwarza atak
   rywala w naszym silniku i liczy każdą odpowiedź.
 - **Kto zaczyna** („Go first” / „Go second”) i **ręka startowa** („Keep” / „Mulligan”): każda opcja z szansą na
@@ -73,6 +73,12 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Wybory, których nie da się tak odtworzyć (np. efekt karty rywala), nadal tylko opisuje:
   „Your choice: …” albo „Rival is choosing”.
 - Nie czyta jeszcze efektów „do końca tury” z kart programów — wtedy podpowiedź jest przybliżona.
+- 0.1.10: Coach widzi obniżki kosztu z tej tury (np. Alt Cunningham: „Your next Program this turn plays for -1 €$…”
+  — strona podaje koszt do zapłaty przy każdej karcie w ręce), a karty usunięte z gry nie wracają mu do talii.
+- 0.1.9: sprawdzone w prawdziwym Chrome (gra Play vs AI Twoją talią): ukradzione Gigi i Gear na Legendach są
+  czytane (wcześniej ponad połowa pozycji z ukradzionym Gigiem się nie wczytywała), kto może jeszcze atakować — wprost
+  ze strony, bez „Pass Turn”, gdy strona nie daje END TURN; jedna kopia skryptu na kartę (podpowiedź po 3 s, nie 6 s);
+  w szczegółach okienka czas liczenia.
 - 0.1.8: Coach nie podpowiada już Gearu na Legendę, która zostaje w strefie Legend (np. Mandibular Upgrade na River
   Ward w 1. turze) — ocena pozycji liczyła taki Gear jak Gear na Unicie. Gdy dwa ruchy różnią się o mniej niż
   3 punkty, okienko pisze „≈ As good: …” zamiast wskazywać jeden.

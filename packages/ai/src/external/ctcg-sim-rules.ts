@@ -16,6 +16,8 @@ export interface SimCard {
   canDeclareAttackThisTurn?: boolean;
   /** Power right now, as the site shows it (with this turn's changes). */
   power?: number;
+  /** Cost to play it now, as the site shows it (with this turn's reductions). */
+  playCost?: number;
   attachments?: (SimCard | string)[];
   /** Status kinds from the card's currentEffects (e.g. "lag", "spent"). */
   effects?: string[];
