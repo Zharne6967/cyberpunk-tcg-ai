@@ -8,9 +8,21 @@ import { isIdleGearMove, leadsToIdleGear } from "./idle-gear.ts";
  * is anything else, for both players — no line of play (and no plan shown to the player) wastes a Gear so.
  * At the root the player's own follow-up choices are looked at too (e.g. River Ward's ability with no Unit).
  */
-function searchActions(s: MatchState, pid: PlayerId, actions: Action[], root: boolean): Action[] {
+function searchActions(s: MatchState, pid: PlayerId, actions: Action[], root: boolean, sellFirst = false): Action[] {
   if (RAW_EVAL || actions.length < 2) return actions;
-  const kept = actions.filter((a) => !(root ? leadsToIdleGear(s, pid, a) : isIdleGearMove(s, a)));
+  let kept = actions.filter((a) => !(root ? leadsToIdleGear(s, pid, a) : isIdleGearMove(s, a)));
+  // Sell first (opt-in, IsmctsOptions.sellFirst): below the root, a Sell only before your other moves of the
+  // turn. Measured 2026-12-07 (ISMCTS 200, 64 games): 28/64 = 43.8% against selling any time — not stronger
+  // (selling later keeps the choice of what to sell after fights and draws), so it is off by default.
+  if (sellFirst && !root && kept.some((a) => a.move === "sellCard")) {
+    const p = s.G.players[pid as string];
+    const played = ((s.G.turnMetadata.playedCardTypesThisTurn as Record<string, string[]> | undefined)?.[pid as string]?.length ?? 0) > 0;
+    const attacked = (p?.zones.field as string[] | undefined)?.some((id) => s.G.cardIndex[id]?.meta.hasAttackedThisTurn) ?? false;
+    if (p && !p.soldThisTurn && (played || p.calledLegendThisTurn || attacked)) {
+      const noSell = kept.filter((a) => a.move !== "sellCard");
+      if (noSell.length) kept = noSell;
+    }
+  }
   return kept.length ? kept : actions;
 }
 import { determinize, informationSet, type InformationSet } from "./determinize.ts";
@@ -36,9 +48,11 @@ export interface IsmctsOptions {
   /** Max tree depth in decision nodes (forced single-option steps don't count). */
   maxDepth?: number;
   playout?: Partial<PlayoutOptions>;
+  /** Below the root, a Sell only before your other moves of the turn (default off; see searchActions). */
+  sellFirst?: boolean;
 }
 
-export const DEFAULT_ISMCTS: Required<Omit<IsmctsOptions, "timeMs" | "playout">> & { playout: PlayoutOptions } = {
+export const DEFAULT_ISMCTS: Required<Omit<IsmctsOptions, "timeMs" | "playout" | "sellFirst">> & { playout: PlayoutOptions } = {
   iterations: 400,
   exploration: 0.7,
   maxDepth: 12,
@@ -146,7 +160,7 @@ export function ismctsSearch(
       const isRoot = node === root && path.length === 0;
       const turn = isRoot ? { pid: viewer, prompt: rootPrompt } : actorOf(s);
       if (!turn) break;
-      const actions = isRoot ? rootActions : searchActions(s, turn.pid, legalActions(s, turn.pid, turn.prompt, rand), false);
+      const actions = isRoot ? rootActions : searchActions(s, turn.pid, legalActions(s, turn.pid, turn.prompt, rand), false, options.sellFirst === true);
       if (actions.length === 0) break;
       if (actions.length === 1) {
         // Forced step: follow it without creating a decision node.

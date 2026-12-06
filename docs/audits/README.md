@@ -17,3 +17,10 @@ shortSearch: przy 1500 symulacjach (tyle robiła wtyczka do 0.1.6 na jednym rdze
 wyborze kości Giga, Giga do kradzieży i karty do sprzedaży. Wtyczka od 0.1.7 liczy na kilku rdzeniach (Normal 3 s ≈
 poziom „dłuższego liczenia”), od 0.1.8 kość Giga porównuje płasko z dwiema turami symulacji (jak rękę startową);
 przebieg „po” był jeszcze bez tej zmiany. Przykłady: pliki `coach-audit-2026-12-06-*.md`.
+
+## Przy prawdziwym budżecie wtyczki (2026-12-07)
+`--games 18 --per-game 6 --iters 6000` (Coach 6000 symulacji, porównanie 24 000; kod sprzed poprawek wyborów):
+idleGear 0, redundant 0, noEffect 0, losingAttack 0, **shortSearch 4 / 108 = 3,7%** (przy 1500 symulacjach 8,6%,
+przed poprawkami 11%). Te 4 to decyzje „sprzedać czy zagrać”. Reguła „sprzedaż tylko przed innymi ruchami tury”
+(`IsmctsOptions.sellFirst`) przegrała w `pnpm bench` 28/64 = 43,8% (ISMCTS 200) — zostaje wyłączona.
+Plik: `coach-audit-2026-12-07-real-budget.md`.

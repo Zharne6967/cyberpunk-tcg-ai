@@ -11,6 +11,11 @@ interface Move {
   label: string;
   move?: string;
   winRate: number | null;
+  pay?: string;
+}
+interface Highlight {
+  cards: { id: string; role: "main" | "target" }[];
+  dice: { label: string; value: number | null; mine: boolean }[];
 }
 interface Advice {
   moves: Move[];
@@ -66,7 +71,7 @@ function start(): void {
   /** Why the game could not be read (an error inside the page script), and the page's address. */
   let readError: string | null = null;
   let pagePath = location.pathname;
-  let view: { kind: "hidden" } | { kind: "paused" | "waiting" | "thinking" | "note"; text: string } | { kind: "advice"; advice: Advice; notes: string[]; cores: number; took?: { read: number; search: number } } = { kind: "hidden" };
+  let view: { kind: "hidden" } | { kind: "paused" | "waiting" | "thinking" | "note"; text: string } | { kind: "advice"; advice: Advice; notes: string[]; cores: number; took?: { read: number; search: number }; highlight?: Highlight } = { kind: "hidden" };
 
   // A copy left from an older version of the extension (before it was updated) goes away.
   document.querySelectorAll("[data-cpai-coach]").forEach((old) => old.remove());
@@ -90,7 +95,18 @@ function start(): void {
   }
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
+  /** Light up the tip's cards and dice on the board (drawn by the page script, which knows where they are). */
+  let lit = "";
+  function light() {
+    const h = enabled && view.kind === "advice" ? (view.highlight ?? null) : null;
+    const key = JSON.stringify(h);
+    if (key === lit) return;
+    lit = key;
+    window.postMessage({ source: "cpai-coach-highlight", highlight: h }, location.origin);
+  }
+
   function render() {
+    light();
     if (!enabled || view.kind === "hidden" || !snapshot) {
       box.hidden = true;
       return;
@@ -112,6 +128,8 @@ function start(): void {
       const button = best ? buttonFor(best) : null;
       line = `<div class="do" data-t title="${esc(best?.label ?? "")}">▶ ${button ? `Click <span class="btn">${esc(button)}</span>` : esc(best?.label ?? "-")}</div>`;
       if (button && best && norm(button) !== norm(best.label)) line += `<div class="what">${esc(best.label)}</div>`;
+      // How to pay (the site asks which Eddies and Legends to spend).
+      if (best?.pay) line += `<div class="what">Pay: ${esc(best.pay)}</div>`;
       // Why, in one line: the clearest gain over the next option, or the two win chances.
       const reason = a.why[0];
       // Within 3 points the search cannot tell the moves apart: say so instead of crowning one.
@@ -188,7 +206,7 @@ function start(): void {
       return;
     }
     running = true;
-    let r: { ok?: boolean; advice?: Advice; reason?: string; notes?: string[]; cores?: number; took?: { read: number; search: number } } | undefined;
+    let r: { ok?: boolean; advice?: Advice; reason?: string; notes?: string[]; cores?: number; took?: { read: number; search: number }; highlight?: Highlight } | undefined;
     const previous = simDecision(snap).kind === "choice" ? history : [];
     try {
       r = await chrome.runtime.sendMessage({ type: "advise", snapshot: snap, previous });
@@ -198,7 +216,7 @@ function start(): void {
     running = false;
     if (key === wanted) {
       shown = key;
-      view = r?.ok && r.advice ? { kind: "advice", advice: r.advice, notes: r.notes ?? [], cores: r.cores ?? 1, ...(r.took ? { took: r.took } : {}) } : { kind: "note", text: r?.reason ?? "No advice" };
+      view = r?.ok && r.advice ? { kind: "advice", advice: r.advice, notes: r.notes ?? [], cores: r.cores ?? 1, ...(r.took ? { took: r.took } : {}), ...(r.highlight ? { highlight: r.highlight } : {}) } : { kind: "note", text: r?.reason ?? "No advice" };
       render();
     }
     const next = queued;

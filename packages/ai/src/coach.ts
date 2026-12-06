@@ -176,6 +176,31 @@ export function coachSearch(cw: CoachWorld, opts: CoachOptions): SearchResult {
   );
 }
 
+/**
+ * How a move is paid in our engine (it pays by itself: Eddies first, then a Legend without a {Spend} ability,
+ * face-down ones in order): the Eddies and Legends the move spends, for the player to pick on the site.
+ */
+export function paymentOf(world: MatchState, viewer: PlayerId, a: Action): string | null {
+  if (!["playCard", "callLegend", "goSolo", "activateAbility"].includes(a.move)) return null;
+  const after = applyAction(world, viewer, a);
+  if (!after) return null;
+  const before = world.G.players[viewer as string]!;
+  const now = after.G.players[viewer as string]!;
+  const eddies = Math.max(0, (now.spentEddies ?? 0) - (before.spentEddies ?? 0));
+  const legends: string[] = [];
+  (before.zones.legendArea as string[]).forEach((id, i) => {
+    const was = world.G.cardIndex[id]!;
+    const is = after.G.cardIndex[id];
+    if (was.meta.spent || !is?.meta.spent || is.zone !== "legendArea") return;
+    // The Legend this move calls or uses for its own ability is not a payment.
+    const args = JSON.stringify(a.args ?? {});
+    if (args.includes(`"${id}"`) && a.move !== "playCard") return;
+    legends.push(was.meta.faceDown ? `face-down Legend ${i + 1}` : (getCatalog().engineCatalog.get(was.definitionId)?.name ?? "a Legend"));
+  });
+  const parts = [...(eddies ? [`${eddies} Eddie${eddies > 1 ? "s" : ""}`] : []), ...legends];
+  return parts.length ? parts.join(" + ") : null;
+}
+
 /** Root statistics of several searches added up; the measures are averaged by visits. */
 function mergeRoot(results: SearchResult[]): RootStat[] {
   const byKey = new Map<string, RootStat>();
@@ -213,7 +238,8 @@ export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: Sea
   const trivial = results.every((r) => r.trivial);
   const move = (a: Action, visits: number, winRate: number | null): CoachMove => {
     const l = describe(world, viewer, a);
-    return { key: coachKey(a.move, a.args), move: a.move, ...(a.args ? { args: a.args } : {}), label: l.label, cardId: l.cardId, targetId: l.targetId, visits, winRate };
+    const pay = paymentOf(world, viewer, a);
+    return { key: coachKey(a.move, a.args), move: a.move, ...(a.args ? { args: a.args } : {}), label: l.label, cardId: l.cardId, targetId: l.targetId, visits, winRate, ...(pay ? { pay } : {}) };
   };
   // Copies of the same card are separate commands with the same label: show each move once.
   const moves: CoachMove[] = [];

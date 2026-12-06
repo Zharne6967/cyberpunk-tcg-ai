@@ -355,6 +355,8 @@ export interface CoachMove {
   visits: number;
   /** Estimated chance to win after this move (null: heuristic advice, e.g. the opening hand). */
   winRate: number | null;
+  /** How the move is paid, as the coach played it (e.g. "2 Eddies + face-down Legend 3"). */
+  pay?: string;
 }
 
 export interface CoachAdvice {

@@ -6,7 +6,9 @@
  */
 import { checkDeckLegality, deckFromText, deckSize, type Deck } from "../../packages/core/src/index.ts";
 import { coachAdvice, type CoachOptions, type CoachWorld } from "../../packages/ai/src/coach.ts";
-import { convertSimSnapshot } from "../../packages/ai/src/external/ctcg-sim.ts";
+import { convertSimSnapshot, type SimConversion } from "../../packages/ai/src/external/ctcg-sim.ts";
+
+type ConvState = Extract<SimConversion, { ok: true }>["state"];
 import { fetchSimMeta, type SimMeta } from "../../packages/ai/src/external/sim-meta.ts";
 import bundledMeta from "../../data/meta/sim-meta.json" with { type: "json" };
 
@@ -126,6 +128,26 @@ async function search(cw: CoachWorld, opts: CoachOptions): Promise<{ advice: Ret
   return { advice: coachAdvice(cw, { ...opts, iterations: Math.max(opts.iterations, 1000) }), cores: 1 };
 }
 
+export interface Highlight {
+  cards: { id: string; role: "main" | "target" }[];
+  dice: { label: string; value: number | null; mine: boolean }[];
+}
+
+/** The site's ids of the cards a move names (engine ids → site ids), and its dice by type, value and side. */
+function highlightOf(m: { args?: Record<string, unknown> } | undefined, simIdOf: Map<string, string>, s: ConvState, viewer: string): Highlight {
+  const out: Highlight = { cards: [], dice: [] };
+  for (const [k, v] of Object.entries(m?.args ?? {})) {
+    for (const x of ([] as unknown[]).concat(v)) {
+      if (typeof x !== "string") continue;
+      const sim = simIdOf.get(x);
+      if (sim) out.cards.push({ id: sim, role: /target|attach|host|defender/i.test(k) ? "target" : "main" });
+      const die = s.G.gigDice[x];
+      if (die) out.dice.push({ label: String(die.dieType).toLowerCase(), value: die.location === "gigArea" ? die.faceValue : null, mine: (die.ownerId as string) === viewer });
+    }
+  }
+  return out;
+}
+
 let n = 0;
 async function advise(msg: { snapshot?: unknown; previous?: unknown[] }) {
   const { myDeck, think } = (await chrome.storage.local.get({ myDeck: null, think: "normal" })) as { myDeck: Deck | null; think: Think };
@@ -138,10 +160,12 @@ async function advise(msg: { snapshot?: unknown; previous?: unknown[] }) {
   const timeMs = THINK[think] ?? THINK.normal;
   const cw: CoachWorld = { stateID: 0, viewer: r.viewer as string, world: r.state, remembered: [] };
   const { advice, cores } = await search(cw, { iterations: 50_000, timeMs, seed: `ext-${++n}`, ...(r.only ? { only: r.only } : {}) });
+  // What to light up on the board for the best move: its cards (the one you act with, its targets) and dice.
+  const highlight = highlightOf(advice.moves[0], r.simIdOf, r.state, r.viewer as string);
   // Where the time went (shown in the box details): reading the table, searching.
   const took = { read: Math.round(t1 - t0), search: Math.round(performance.now() - t1) };
   if (DEBUG) console.warn("[coach] advise", JSON.stringify(took));
-  return { ok: true, advice, notes: r.notes ?? [], cores, took };
+  return { ok: true, advice, notes: r.notes ?? [], cores, took, highlight };
 }
 
 chrome.runtime.onMessage.addListener((msg: { type?: string; snapshot?: unknown; previous?: unknown[]; text?: string }, _sender: unknown, sendResponse: (r: unknown) => void) => {

@@ -64,6 +64,14 @@ przeciążania serwisu i automatyzacji do manipulowania meczami/rankingiem — n
   strona daje originalOwnerId), Gear na Legendzie gubiony, kto może atakować (Program zagrany w tej turze, „can't
   attack” z efektu) → `canDeclareAttackThisTurn` ze strony, brak END TURN → bez Pass Turn, obniżki kosztu z tej
   tury → `playCost` ze strony, Legenda usunięta z gry wracała do talii. Teraz: 1902 pozycje z 60 partii, 0 różnic.
+- **Wtyczka 0.1.11 (2026-12-07)**: podświetlanie na planszy (page.ts rysuje ramki wg `renderedCards` /
+  `renderedDice` / `renderedGigs` strony — Map id → obiekt z `container.getBounds()`; tło wtyczki zamienia
+  karty ruchu na id strony przez `simIdOf`), „Pay: …” (`paymentOf` w coach.ts: Eddies i Legendy, które ruch
+  zużywa przy automatycznej płatności silnika), wybory: cel ataku tylko z ataków tego Unita (zgłoszenie z Rockerboyem
+  i Mantis Blades), `reachChoice` (dowolny ruch, kolejne kroki efektu, dopasowanie do etykiet strony),
+  `withLaterKnowledge` (Legendy odkryte teraz, karty z talii na wierzch), `syncGigs`; `choiceRoundtrip`:
+  674/730 wyborów dokładnie (było 415). Audyt przy 6000 symulacjach: 0 bezsensownych ruchów, 3,7% różnic z
+  4x dłuższym liczeniem. `sellFirst` sprawdzone i wyłączone (43,8%).
 - `pnpm audit-coach`: boty Strong grają listami z mety (i talią gracza), Coach jest pytany jak we wtyczce, jego
   najlepszy ruch przechodzi kontrole: idleGear, redundant (słowo kluczowe, które Unit już ma), noEffect (Program /
   umiejętność bez zmiany na stole), losingAttack (Unit ginie, nic nie zyskane), shortSearch (4x dłuższe liczenie

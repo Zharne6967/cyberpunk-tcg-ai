@@ -128,8 +128,81 @@ if (!started.__cpaiCoachPageV2) {
       console.warn("[coach]", e);
     }
   }, 500);
+  // ---- the tip on the board: a frame around each card and die of the coach's move.
+  type Lit = { cards: { id: string; role: "main" | "target" }[]; dice: { label: string; value: number | null; mine: boolean }[] } | null;
+  let lit: Lit = null;
+  const layer = document.createElement("div");
+  layer.setAttribute("data-cpai-coach-highlight", "");
+  layer.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147482999";
+  const frames: HTMLDivElement[] = [];
+  const frame = (i: number, role: string) => {
+    let f = frames[i];
+    if (!f) {
+      f = document.createElement("div");
+      frames[i] = f;
+      layer.appendChild(f);
+    }
+    const color = role === "main" ? "#3dff9a" : "#ffb02e";
+    f.style.cssText = `position:fixed;border:3px solid ${color};border-radius:8px;box-shadow:0 0 14px ${color},inset 0 0 10px ${color}88;pointer-events:none;transition:all .12s`;
+    return f;
+  };
+  const boundsOf = (obj: unknown): { x: number; y: number; width: number; height: number } | null => {
+    const o = obj as { container?: { getBounds?: () => { x: number; y: number; width: number; height: number } }; getBounds?: () => { x: number; y: number; width: number; height: number } } | undefined;
+    const b = o?.container?.getBounds?.() ?? o?.getBounds?.();
+    return b && b.width > 0 ? b : null;
+  };
+  const draw = () => {
+    const app = findApp() as (App & { renderedCards?: Map<string, unknown>; renderedDice?: Map<string, unknown>; renderedGigs?: Map<string, unknown>; app?: { canvas?: HTMLCanvasElement; screen?: { width: number; height: number } } }) | null;
+    let n = 0;
+    if (lit && app) {
+      if (!layer.isConnected) document.documentElement.appendChild(layer);
+      const canvas = app.app?.canvas ?? document.querySelector("canvas");
+      const cr = canvas?.getBoundingClientRect();
+      const sx = cr && app.app?.screen?.width ? cr.width / app.app.screen.width : 1;
+      const sy = cr && app.app?.screen?.height ? cr.height / app.app.screen.height : 1;
+      const place = (b: { x: number; y: number; width: number; height: number }, role: string) => {
+        const f = frame(n++, role);
+        f.style.left = `${(cr?.left ?? 0) + b.x * sx - 4}px`;
+        f.style.top = `${(cr?.top ?? 0) + b.y * sy - 4}px`;
+        f.style.width = `${b.width * sx + 2}px`;
+        f.style.height = `${b.height * sy + 2}px`;
+        f.style.display = "block";
+      };
+      for (const c of lit.cards) {
+        const b = boundsOf(app.renderedCards?.get(c.id));
+        if (b) place(b, c.role);
+      }
+      // Dice by type (and value) on your side or the rival's: the Fixer die to roll, the Gig to steal or adjust.
+      const snap = app.snapshot as { self?: { playerId?: string }; players?: Record<string, { dicePool?: { id?: string; label?: string }[]; gigDice?: { id?: string; label?: string; value?: number }[] }> } | null | undefined;
+      const me = snap?.self?.playerId;
+      for (const d of lit.dice) {
+        const side = Object.entries(snap?.players ?? {}).find(([pid]) => (pid === me) === d.mine)?.[1];
+        const pool = d.value === null ? (side?.dicePool ?? []) : (side?.gigDice ?? []);
+        const die = pool.find((x) => (x.label ?? "").toLowerCase() === d.label && (d.value === null || (x as { value?: number }).value === d.value));
+        const b = die?.id ? (boundsOf(app.renderedDice?.get(die.id)) ?? boundsOf(app.renderedGigs?.get(die.id))) : null;
+        if (b) place(b, "main");
+      }
+    }
+    for (let i = n; i < frames.length; i++) frames[i]!.style.display = "none";
+  };
+  const follow = () => {
+    try {
+      draw();
+    } catch (e) {
+      console.warn("[coach]", e);
+    }
+    if (lit) requestAnimationFrame(follow);
+  };
   // The extension's part of the page asks again (e.g. it was injected after this script).
   window.addEventListener("message", (e) => {
+    if (e.source === window && e.data?.source === "cpai-coach-highlight") {
+      const was = lit;
+      lit = (e.data.highlight as Lit) ?? null;
+      if (lit && !lit.cards.length && !lit.dice.length) lit = null;
+      if (lit && !was) requestAnimationFrame(follow);
+      if (!lit) draw();
+      return;
+    }
     if (e.source === window && e.data?.source === "cpai-coach-hello") {
       last = "";
       tick();
