@@ -25,7 +25,18 @@ cyberpunk-tcg-sim.online (tydzień 48 i wcześniejsze), po 16 gier na listę, ob
 | Adam Smasher / Dexter DeShawn / Saburo Arasaka | raport sezonu / turnieju | 6/16 = 38% |
 
 Mocna przeciw taliom na River Ward + Muamar Reyes, słaba przeciw agresywnym Padre / Jackie / V.
-Porównanie z listami z czołówki mety w tym samym teście: liczy się (dopiszę wynik).
+
+Ten sam test dla list z czołówki mety (dla porównania):
+
+| Talia | na symulatorze (raport tygodnia 48) | w teście botów |
+|---|---|---|
+| Alt Cunningham / Hanako Arasaka / Jackie Welles (najczęstsza, 12,7%) | 53,7% | 40,6% (ważone 42,6%) |
+| Dexter DeShawn / Jackie Welles: Mama's Favorite / Padre | 59,9% | 57,8% (ważone 61,1%) |
+| **Johnny Royce River** | — | **44,3%** |
+
+Boty dobrze oddają agresywne talie (Dexter / Jackie / Padre: 61% vs 60% na symulatorze), ale najczęstszą talię
+kontrolną grają dużo słabiej niż ludzie (43% vs 54%). Twoja talia jest wyraźnie słabsza od Dexter / Jackie / Padre;
+z Alt / Hanako / Jackie porównanie jest niepewne, bo boty tą talią grają źle.
 
 ## Dane z ladderu ChoomBattlera (stan 2026-11-10, Core BO1, 30 dni)
 - Archetyp 4 Red / 2 Yellow: 46,5% wygranych z 2348 gier.

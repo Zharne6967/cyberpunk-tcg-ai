@@ -4,6 +4,8 @@ import { coachKey, type CoachAdvice, type CoachMove, type MatchView } from "@cpa
 import { actorOf, applyAction, legalActions, type Action } from "./ismcts/actions.ts";
 import { determinize, informationSet } from "./ismcts/determinize.ts";
 import { ismctsSearch, rankStats, type RootStat, type SearchResult } from "./ismcts/search.ts";
+import { leadsToIdleGear } from "./ismcts/idle-gear.ts";
+import { RAW_EVAL } from "./ismcts/evaluation.ts";
 import { ensureRegistry } from "./decide.ts";
 import { buildNameIndex, labelAction } from "./labels.ts";
 
@@ -158,13 +160,16 @@ export interface CoachOptions {
 /** One search of the player's world (several can run at once on different seeds and be merged: coachAdviceFrom). */
 export function coachSearch(cw: CoachWorld, opts: CoachOptions): SearchResult {
   ensureRegistry();
-  const setup = cw.world.G.gamePhase === "setup";
   // Opening hand and first player: every playout plays both players' first two turns (the next turn alone
   // says little about a hand) and only the root options are compared (no deeper tree: more samples each).
+  // The same for the Start Phase Gig roll: the die is rolled right away, so a tree below each die mixes
+  // very different rolls and its averages drift between searches (coach audit, 2026-12-06).
+  const setup = cw.world.G.gamePhase === "setup";
+  const gigRoll = !RAW_EVAL && (cw.world.G.turnMetadata.pendingChoice as { type?: string } | undefined)?.type === "gainGig";
   return ismctsSearch(
     cw.world,
     cw.viewer as PlayerId,
-    { iterations: opts.iterations, timeMs: opts.timeMs, ...(setup ? { maxDepth: 1, playout: { turns: 2, maxSteps: 400 } } : {}) },
+    { iterations: opts.iterations, timeMs: opts.timeMs, ...(setup || gigRoll ? { maxDepth: 1, playout: { turns: 2, maxSteps: 400 } } : {}) },
     opts.seed,
     cw.remembered,
     tableMeasures(cw.viewer),
@@ -214,7 +219,10 @@ export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: Sea
   const moves: CoachMove[] = [];
   const measures: (number[] | undefined)[] = [];
   const allowed = opts.only?.length ? new Set(opts.only) : null;
-  const ranked = rankStats(stats).filter((r) => !allowed || allowed.has(coachKey(r.action.move, r.action.args)));
+  const asked = rankStats(stats).filter((r) => !allowed || allowed.has(coachKey(r.action.move, r.action.args)));
+  // Gear put on a Legend that never fights (idle-gear.ts) is never a tip while anything else is possible.
+  const useful = RAW_EVAL ? asked : asked.filter((r) => !leadsToIdleGear(world, viewer, r.action));
+  const ranked = useful.length ? useful : asked;
   for (const r of ranked) {
     const m = move(r.action, r.visits, trivial ? null : r.visits ? r.value / r.visits : null);
     if (moves.some((x) => x.label === m.label)) continue;

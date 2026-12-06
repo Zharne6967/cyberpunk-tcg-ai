@@ -9,7 +9,8 @@ import {
   type PlayerPrompt,
 } from "@tcg/cyberpunk-engine";
 import { actorOf, applyAction, legalActions, type Action } from "./actions.ts";
-import { learnedWinProbability, type EvalModel } from "./evaluation.ts";
+import { RAW_EVAL, learnedWinProbability, type EvalModel } from "./evaluation.ts";
+import { leadsToIdleGear } from "./idle-gear.ts";
 
 export interface PlayoutOptions {
   /**
@@ -53,7 +54,20 @@ export function policyAction(state: MatchState, pid: PlayerId, prompt: PlayerPro
     d = resolver(prompt.choice, ctx);
   } else d = greedyStrategy.decideAction(ctx);
   if (d.kind !== "command") return null;
-  return d.args ? { move: d.move, args: d.args } : { move: d.move };
+  const action: Action = d.args ? { move: d.move, args: d.args } : { move: d.move };
+  // The greedy bot happily puts Gear on a Legend that never fights (idle-gear.ts): take another way if there is one —
+  // the same card on a Unit, otherwise ending the step.
+  if (!RAW_EVAL && leadsToIdleGear(state, pid, action)) {
+    const others = legalActions(state, pid, prompt, rng).filter((a) => !leadsToIdleGear(state, pid, a));
+    const cardId = (action.args as { cardId?: unknown } | undefined)?.cardId;
+    return (
+      others.find((a) => a.move === action.move && (a.args as { cardId?: unknown } | undefined)?.cardId === cardId) ??
+      others.find((a) => a.move === "passPhase") ??
+      others[0] ??
+      action
+    );
+  }
+  return action;
 }
 
 /**

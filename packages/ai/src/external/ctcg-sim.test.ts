@@ -287,4 +287,17 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
     if (!r.ok) throw new Error(r.reason);
     expect(getEffectivePowerFromCatalog(r.state, engineId, getCatalog().engineCatalog)).toBe(before + 2);
   });
+
+  it("never tips Gear onto a Legend that stays in the Legend area (Mandibular Upgrade on River Ward, turn 1)", () => {
+    const base = fixture("river-gear-t1");
+    // As in the reported game: one face-down Legend spent for the Call, River Ward face-up, 1 Eddie.
+    const spent = structuredClone(base);
+    spent.players!.player1!.legends![1]!.exhausted = true;
+    for (const snap of [base, spent]) {
+      const r = convertSimSnapshot(snap);
+      if (!r.ok) throw new Error(r.reason);
+      const advice = coachAdvice({ stateID: 0, viewer: r.viewer as string, world: r.state, remembered: [] }, { iterations: 1500, timeMs: 60_000, seed: "river" });
+      expect(advice.moves.map((m) => m.label).join(" | ")).not.toMatch(/→ River Ward/);
+    }
+  }, 60_000);
 });

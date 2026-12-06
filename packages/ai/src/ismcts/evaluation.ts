@@ -30,10 +30,51 @@ export interface EvalModel {
   heldOut?: { logLoss: number; accuracy: number; samples: number };
 }
 
+type ViewCard = Extract<FilteredMatchView["players"][string]["zones"][string], unknown[]>[number];
+
+/** The engine's material value of one card on the table (evaluate-board.ts, cardMaterialValue). */
+function materialValue(card: ViewCard): number {
+  const has = (rule: string) => card.keywords.includes(rule) || card.grantedRules.includes(rule);
+  return (
+    Math.max(0, card.effectivePower) +
+    Math.max(0, card.cost ?? 0) * 1.5 +
+    card.attachedGearIds.length * 2 +
+    (has("blocker") ? 3 : 0) +
+    (card.keywords.includes("adrenaline") || card.keywords.includes("goSolo") ? 2 : 0) +
+    Math.min(3, card.triggerHints.length)
+  );
+}
+
+/**
+ * Gear on a Legend that stays in the Legend area never fights, blocks or attacks, yet the engine's
+ * material counts it like Gear on a Unit (its cost, power and Blocker) and raises the Legend too — so
+ * searches liked dumping Gear on Legends (e.g. Mandibular Upgrade on River Ward). That material is
+ * taken out again, unless the Legend can Go Solo (then it may fight with the Gear later).
+ */
+function idleGearMaterial(view: FilteredMatchView, pid: string): number {
+  const p = view.players[pid];
+  const field = Array.isArray(p?.zones.field) ? (p!.zones.field as ViewCard[]) : [];
+  const legends = Array.isArray(p?.zones.legendArea) ? (p!.zones.legendArea as ViewCard[]) : [];
+  const idleHosts = new Map(legends.filter((l) => !l.faceDown && !l.keywords.includes("goSolo")).map((l) => [l.instanceId as string, l]));
+  let total = 0;
+  for (const g of field) {
+    if (!g.attachedToId || !idleHosts.has(g.attachedToId)) continue;
+    total += materialValue(g) + 0.5 * (2 + Math.max(0, g.effectivePower));
+  }
+  return total;
+}
+
+/** Audits only: CPAI_EVAL_RAW=1 scores positions without the corrections above (to compare before/after). */
+export const RAW_EVAL = typeof process !== "undefined" && process.env?.CPAI_EVAL_RAW === "1";
+
 export function positionFeatures(view: FilteredMatchView, pid: string): number[] {
   const rivalId = Object.keys(view.players).find((id) => id !== pid) ?? pid;
-  const own = extractBoardFeatures(view, pid) as unknown as Record<string, number>;
-  const rival = extractBoardFeatures(view, rivalId) as unknown as Record<string, number>;
+  const own = { ...(extractBoardFeatures(view, pid) as unknown as Record<string, number>) };
+  const rival = { ...(extractBoardFeatures(view, rivalId) as unknown as Record<string, number>) };
+  if (!RAW_EVAL) {
+    own.fieldMaterial = (own.fieldMaterial ?? 0) - idleGearMaterial(view, pid);
+    rival.fieldMaterial = (rival.fieldMaterial ?? 0) - idleGearMaterial(view, rivalId);
+  }
   return [...FEATURE_NAMES.map((f) => own[f] ?? 0), ...FEATURE_NAMES.map((f) => rival[f] ?? 0), view.turnNumber];
 }
 

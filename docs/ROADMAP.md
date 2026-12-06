@@ -46,6 +46,21 @@ przeciążania serwisu i automatyzacji do manipulowania meczami/rankingiem — n
 - „Report a bad tip” w szczegółach okienka zapisuje pozycję + podpowiedź (do 30, lokalnie); w przycisku wtyczki
   Download daje plik. `pnpm review-tips --file plik.json` odtwarza każdą pozycję, pokazuje stół tak, jak go widział
   Coach, i liczy ją dłużej — widać, czy błąd to zły odczyt/zasady, czy za krótkie liczenie.
+- **Gear na Legendzie** (zgłoszenie gracza 2026-12-06: Coach podpowiedział Mandibular Upgrade na River Ward w 1. turze,
+  73% vs 71% Pass Turn): ocena pozycji silnika liczy Gear na Legendzie w strefie Legend jak Gear na Unicie (koszt,
+  siła, +3 za Blocker), a szybka polityka symulacji (greedy) używała umiejętności River Ward i kładła darmowy Gear na
+  samą River. Poprawki: `packages/ai/src/ismcts/idle-gear.ts` (Gear na Legendzie bez Go Solo i bez tekstu o Legendach
+  = bezczynny; Radioport / Zetatech Faceplate na Legendzie działają, więc są dozwolone), korekta `fieldMaterial` w
+  `evaluation.ts`, polityka symulacji wybiera inny ruch, Coach nigdy nie pokazuje takiego ruchu, gdy jest coś innego.
+  Test regresji: `river-gear-t1.json` (z `CPAI_EVAL_RAW=1` test pada, bez — przechodzi). Okienko: różnica < 3 pkt
+  → „≈ As good: …”.
+- `pnpm audit-coach`: boty Strong grają listami z mety (i talią gracza), Coach jest pytany jak we wtyczce, jego
+  najlepszy ruch przechodzi kontrole: idleGear, redundant (słowo kluczowe, które Unit już ma), noEffect (Program /
+  umiejętność bez zmiany na stole), losingAttack (Unit ginie, nic nie zyskane), shortSearch (4x dłuższe liczenie
+  daje ruch lepszy o ≥ 5 pkt). `CPAI_EVAL_RAW=1` = stara ocena i polityka (porównanie przed/po).
+- Test botów Strong vs meta symulatora (`pnpm rate`, 12 list × 16 gier): talia gracza 44,3%, Alt/Hanako/Jackie
+  (najczęstsza, 53,7% na symulatorze) tylko 42,6%, Dexter/Jackie/Padre (59,9%) 61,1% — boty grają słabiej od ludzi
+  taliami kontrolnymi.
 - Szukanie gotowych botów (2026-12-06): na GitHubie są podobne projekty fanowskie (renatom11/cyberpunk-tcg — Python,
   heurystyka + sieć wartości; Sorris/cyberpunktcg_bott_trainer — Python, ISMCTS + ocena z 20 000 partii self-play;
   orzdk/cyber-sim-sdk — SDK botów do PUNKSIM; TheCardGoat/tcg-engines — nasz silnik, ma bot-lab i porównanie z botem

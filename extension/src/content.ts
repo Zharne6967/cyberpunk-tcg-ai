@@ -102,7 +102,10 @@ function render() {
     if (button && best && norm(button) !== norm(best.label)) line += `<div class="what">${esc(best.label)}</div>`;
     // Why, in one line: the clearest gain over the next option, or the two win chances.
     const reason = a.why[0];
-    if (reason) line += `<div class="why ${reason.good ? "good" : "cost"}">${reason.good ? "+" : "−"} ${esc(reason.text)}</div>`;
+    // Within 3 points the search cannot tell the moves apart: say so instead of crowning one.
+    const tie = best && rest[0] && best.winRate !== null && rest[0].winRate !== null && Math.abs(best.winRate - rest[0].winRate) < 0.03 ? rest[0] : null;
+    if (tie) line += `<div class="why muted">≈ As good: ${esc(buttonFor(tie) ?? tie.label)} (${pct(best!.winRate)} vs ${pct(tie.winRate)})</div>`;
+    else if (reason) line += `<div class="why ${reason.good ? "good" : "cost"}">${reason.good ? "+" : "−"} ${esc(reason.text)}</div>`;
     else if (best && rest[0] && best.winRate !== null && rest[0].winRate !== null)
       line += `<div class="why muted">${pct(best.winRate)} vs ${pct(rest[0].winRate)}: ${esc(rest[0].label)}</div>`;
     line += a.plan.length && !open ? `<div class="plan">Then: ${esc(a.plan.join(" → "))}</div>` : `<div class="plan"></div>`;

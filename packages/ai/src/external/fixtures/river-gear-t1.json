@@ -1,0 +1,355 @@
+{
+ "room": {
+  "mode": "solo",
+  "matchCategory": "private",
+  "isPublicLobby": false,
+  "isQuickPlayRoom": false,
+  "joinCode": null,
+  "ranked": null,
+  "tournament": null,
+  "preRelease": null,
+  "deckSelections": {
+   "player1": {
+    "deckLegendIds": [
+     "johnny_silverhand_rocking_renegade",
+     "river_ward_detective_on_the_hunt",
+     "royce_psycho_on_the_edge"
+    ],
+    "deckCardQuantities": {
+     "animals_wrecker": 2,
+     "augmented_negotiators": 2,
+     "johnny_silverhand_never_stop_fighting": 3,
+     "kerry_eurodyne_the_last_rockerboy": 2,
+     "meredith_stout_stone_cold_corpo": 2,
+     "rockn_rockerboy": 2,
+     "secondhand_bombus": 2,
+     "yorinobu_arasaka_steel_dragon": 2,
+     "arasaka_emergency_radioport": 3,
+     "deadman_transmitter": 1,
+     "mandibular_upgrade": 3,
+     "mantis_blades": 3,
+     "satori_sword_of_saburo": 3,
+     "zetatech_faceplate": 3,
+     "carnage_at_the_colosseum": 3,
+     "detonate": 2,
+     "industrial_assembly": 3
+    }
+   },
+   "player2": {
+    "deckLegendIds": [
+     "alt_cunningham_soulkiller_architect",
+     "hanako_arasaka_daughter_of_the_emperor",
+     "jackie_welles_pour_one_out_for_me"
+    ],
+    "deckCardQuantities": {
+     "chrome_reverie": 3,
+     "floor_it": 2,
+     "jacked_in_voodoo_boy": 3,
+     "les_elemens": 3,
+     "lizzy_wizzy_delicate_weapon": 2,
+     "maman_brigitte_spirit_of_death": 3,
+     "memory_relapse": 2,
+     "nocturne_op55_n1": 3,
+     "peace_offering": 3,
+     "pepe_najarro_working_doubles": 3,
+     "pyramid_song": 3,
+     "take_control": 2,
+     "three_mouths_one_desire": 3,
+     "towerfall": 2,
+     "trust_no_one": 3
+    }
+   }
+  }
+ },
+ "self": {
+  "playerId": "player1",
+  "role": "player",
+  "isSpectator": false
+ },
+ "game": {
+  "stage": "player_turn",
+  "turnStep": "play",
+  "turnStepLabel": "Main Phase",
+  "turnNumber": 1,
+  "activePlayerId": "player1",
+  "firstPlayerId": "player1",
+  "playerOrder": [
+   "player1",
+   "player2"
+  ],
+  "overtime": false,
+  "winnerId": null
+ },
+ "players": {
+  "player1": {
+   "id": "player1",
+   "handCount": 6,
+   "deckCount": 33,
+   "soldCardThisTurn": true,
+   "calledLegendThisTurn": true,
+   "hand": [
+    {
+     "id": "h1",
+     "cardId": "johnny_silverhand_never_stop_fighting",
+     "name": "Johnny Silverhand: Never Stop Fighting",
+     "type": "Unit",
+     "zone": "hand",
+     "faceDown": false,
+     "exhausted": false,
+     "canDeclareAttackThisTurn": false
+    },
+    {
+     "id": "h2",
+     "cardId": "mandibular_upgrade",
+     "name": "Mandibular Upgrade",
+     "type": "Gear",
+     "zone": "hand",
+     "faceDown": false,
+     "exhausted": false,
+     "canDeclareAttackThisTurn": false
+    },
+    {
+     "id": "h3",
+     "cardId": "secondhand_bombus",
+     "name": "Secondhand Bombus",
+     "type": "Unit",
+     "zone": "hand",
+     "faceDown": false,
+     "exhausted": false,
+     "canDeclareAttackThisTurn": false
+    },
+    {
+     "id": "h4",
+     "cardId": "arasaka_emergency_radioport",
+     "name": "Arasaka Emergency Radioport",
+     "type": "Gear",
+     "zone": "hand",
+     "faceDown": false,
+     "exhausted": false,
+     "canDeclareAttackThisTurn": false
+    },
+    {
+     "id": "h5",
+     "cardId": "augmented_negotiators",
+     "name": "Augmented Negotiators",
+     "type": "Unit",
+     "zone": "hand",
+     "faceDown": false,
+     "exhausted": false,
+     "canDeclareAttackThisTurn": false
+    },
+    {
+     "id": "h6",
+     "cardId": "yorinobu_arasaka_steel_dragon",
+     "name": "Yorinobu Arasaka: Steel Dragon",
+     "type": "Unit",
+     "zone": "hand",
+     "faceDown": false,
+     "exhausted": false,
+     "canDeclareAttackThisTurn": false
+    }
+   ],
+   "field": [],
+   "legends": [
+    {
+     "id": "l0",
+     "faceDown": true,
+     "exhausted": true,
+     "slotIndex": 0,
+     "zone": "legend"
+    },
+    {
+     "id": "l1",
+     "faceDown": true,
+     "exhausted": false,
+     "slotIndex": 1,
+     "zone": "legend"
+    },
+    {
+     "id": "l2",
+     "cardId": "river_ward_detective_on_the_hunt",
+     "name": "River Ward: Detective on the Hunt",
+     "type": "Legend",
+     "faceDown": false,
+     "exhausted": false,
+     "slotIndex": 2,
+     "zone": "legend"
+    }
+   ],
+   "eddies": [
+    {
+     "id": "e1",
+     "faceDown": true,
+     "exhausted": false,
+     "zone": "eddie"
+    }
+   ],
+   "trash": [],
+   "dicePool": [
+    {
+     "id": "d4-x",
+     "label": "d4",
+     "sides": 4,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d6-x",
+     "label": "d6",
+     "sides": 6,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d8-x",
+     "label": "d8",
+     "sides": 8,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d10-x",
+     "label": "d10",
+     "sides": 10,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d20-x",
+     "label": "d20",
+     "sides": 20,
+     "available": true,
+     "canRoll": false
+    }
+   ],
+   "gigDice": [
+    {
+     "id": "g12",
+     "label": "d12",
+     "sides": 12,
+     "value": 12,
+     "originalOwnerId": "player1"
+    }
+   ]
+  },
+  "player2": {
+   "id": "player2",
+   "handCount": 6,
+   "deckCount": 34,
+   "soldCardThisTurn": false,
+   "calledLegendThisTurn": false,
+   "hand": [
+    {
+     "id": "player2:hand:hidden:0",
+     "faceDown": true,
+     "zone": "hand",
+     "slotIndex": null
+    },
+    {
+     "id": "player2:hand:hidden:1",
+     "faceDown": true,
+     "zone": "hand",
+     "slotIndex": null
+    },
+    {
+     "id": "player2:hand:hidden:2",
+     "faceDown": true,
+     "zone": "hand",
+     "slotIndex": null
+    },
+    {
+     "id": "player2:hand:hidden:3",
+     "faceDown": true,
+     "zone": "hand",
+     "slotIndex": null
+    },
+    {
+     "id": "player2:hand:hidden:4",
+     "faceDown": true,
+     "zone": "hand",
+     "slotIndex": null
+    },
+    {
+     "id": "player2:hand:hidden:5",
+     "faceDown": true,
+     "zone": "hand",
+     "slotIndex": null
+    }
+   ],
+   "field": [],
+   "legends": [
+    {
+     "id": "player2:legend:hidden:0",
+     "faceDown": true,
+     "zone": "legend",
+     "slotIndex": 0
+    },
+    {
+     "id": "player2:legend:hidden:1",
+     "faceDown": true,
+     "zone": "legend",
+     "slotIndex": 1
+    },
+    {
+     "id": "player2:legend:hidden:2",
+     "faceDown": true,
+     "zone": "legend",
+     "slotIndex": 2
+    }
+   ],
+   "eddies": [],
+   "trash": [],
+   "dicePool": [
+    {
+     "id": "d4-x",
+     "label": "d4",
+     "sides": 4,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d6-x",
+     "label": "d6",
+     "sides": 6,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d8-x",
+     "label": "d8",
+     "sides": 8,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d10-x",
+     "label": "d10",
+     "sides": 10,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d12-x",
+     "label": "d12",
+     "sides": 12,
+     "available": true,
+     "canRoll": false
+    },
+    {
+     "id": "d20-x",
+     "label": "d20",
+     "sides": 20,
+     "available": true,
+     "canRoll": false
+    }
+   ],
+   "gigDice": []
+  }
+ },
+ "controls": {
+  "pending": null,
+  "primaryActions": [
+   "end_turn"
+  ]
+ }
+}
