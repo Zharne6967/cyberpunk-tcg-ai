@@ -212,3 +212,86 @@ export function metaPool(): Deck[] {
     .map((d, i) => ({ id: `meta-${i}`, name: d.name, legends: d.legends, main: d.main }));
 }
 
+
+/**
+ * Choices: when a player's own move opens a choice for them (a card's effect target, which Gig to steal or
+ * adjust, a card to discard…), the site shows the choice and its source card; the extension replays the move
+ * from the last Main Phase position and must reach the same choice with the same options.
+ */
+export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { choices: number; problems: Map<string, { n: number; example: string }> } {
+  const dumped: Record<string, unknown> = {};
+  ensureRegistry();
+  let choices = 0;
+  const problems = new Map<string, { n: number; example: string }>();
+  const note = (kind: string, example: string) => {
+    const cur = problems.get(kind) ?? { n: 0, example };
+    cur.n++;
+    problems.set(kind, cur);
+  };
+  for (let g = 0; g < games; g++) {
+    const dA = pool[g % pool.length]!;
+    const dB = pool[(g * 5 + 2) % pool.length]!;
+    const p1 = createPlayerId("p1");
+    const p2 = createPlayerId("p2");
+    const engine = new LocalEngine(createMatchState({ players: [{ id: p1, name: "p1" }, { id: p2, name: "p2" }], catalog: cat(), deckLists: [toEngineDeckList(dA, "p1"), toEngineDeckList(dB, "p2")], seed: `ch-${g}` }));
+    const decks = { p1: dA, p2: dB } as Record<string, Deck>;
+    const firstOwner = new Map(Object.values(engine.getState().G.gigDice).map((d) => [d.id as string, d.ownerId as string]));
+    let lastMain: { viewer: string; snap: SimSnapshot } | null = null;
+    for (let step = 0; step < 1500; step++) {
+      const s = engine.getState();
+      if (s.G.gameEnded) break;
+      const turn = actorOf(s);
+      if (!turn) break;
+      const viewer = turn.pid as string;
+      const pc = s.G.turnMetadata.pendingChoice as { type?: string; chooserId?: string; payload?: { sourceCardId?: string } } | undefined;
+      const active = s.G.turnMetadata.activePlayerId as string;
+      if (s.G.gamePhase === "main" && !pc && !s.G.attackState && viewer === active) lastMain = { viewer, snap: toSimSnapshot(s, viewer, decks, firstOwner) };
+      else if (pc && pc.type !== "gainGig" && viewer === active && lastMain?.viewer === viewer && pc.payload?.sourceCardId && s.G.cardIndex[pc.payload.sourceCardId]) {
+        const real = legalActions(s, turn.pid);
+        if (real.length > 1) {
+          choices++;
+          const snap = toSimSnapshot(s, viewer, decks, firstOwner);
+          const src = pc.payload.sourceCardId;
+          // The site's buttons name the cards to choose (approximation: card names, or the option's id).
+          const labels = real.map((o) =>
+            Object.values((o.args ?? {}) as Record<string, unknown>)
+              .flat()
+              .map((v) => (typeof v === "string" && s.G.cardIndex[v] ? (def(s, v).displayName ?? def(s, v).name) : typeof v === "string" && s.G.gigDice[v] ? `${s.G.gigDice[v]!.dieType} ${s.G.gigDice[v]!.faceValue}` : String(v)))
+              .join(" "),
+          );
+          snap.controls = { pending: { type: pc.type ?? "", stepLabel: pc.type ?? "", actorId: "player1", prompt: "", sourceCard: { id: src, cardId: sim(def(s, src).slug) }, options: labels, attackContext: null }, primaryActions: [] };
+          if (s.G.attackState) snap.game!.turnStep = "attack";
+          const conv = convertSimSnapshot(snap, `ch-${g}-${step}`, [lastMain.snap]);
+          const what = `${pc.type} from ${def(s, src).slug}`;
+          const detail = () => ({
+            real: real.map((a) => sig(s, a)),
+            pending: s.G.turnMetadata.pendingChoice,
+            legends: Object.fromEntries(Object.entries(s.G.players).map(([pid, pl]) => [pid, (pl.zones.legendArea as string[]).map((id) => ({ slug: def(s, id).slug, ...s.G.cardIndex[id]!.meta }))])),
+            history: s.G.turnMetadata,
+          });
+          if (!conv.ok) {
+            note(`choice not read: ${what}`, `${what}: ${conv.reason}`);
+            if (dump && !dumped[`nr:${what}`]) dumped[`nr:${what}`] = { ...detail(), prev: lastMain.snap };
+          }
+          else {
+            const allowed = conv.only ? new Set(conv.only) : null;
+            const back = legalActions(conv.state, conv.viewer).filter((a) => !allowed || allowed.has(coachKey(a.move, a.args)));
+            // The real choice's options, compared by what they do (card slugs, zones, dice).
+            const m = diff(
+              real.map((a) => sig(s, a)),
+              back.map((a) => sig(conv.state, a)),
+            );
+            if (m.missing.length || m.extra.length) {
+              note(`choice options differ: ${what}`, `${what}: real ${m.missing.slice(0, 3).join(" ")} | read ${m.extra.slice(0, 3).join(" ")}`);
+              if (dump && !dumped[`od:${what}`]) dumped[`od:${what}`] = { ...detail(), read: back.map((a) => sig(conv.state, a)), readPending: conv.state.G.turnMetadata.pendingChoice };
+            }
+          }
+        }
+      }
+      const d = decideBotCommand(s, turn.pid, "greedy", `ch-${g}-${step}`);
+      if (!d || !engine.processCommand({ commandID: `c${step}`, move: d.move as never, input: d.args ? { args: d.args } : undefined }, turn.pid).success) break;
+    }
+  }
+  if (dump) writeFileSync(dump, JSON.stringify(dumped, null, 1));
+  return { choices, problems };
+}

@@ -228,42 +228,171 @@ const mentions = (a: Action, id: string) => JSON.stringify(a.args ?? {}).include
  * the last decision before it — the same card, played or used in our engine, must open a choice of
  * yours. Earlier snapshots are tried too (the site may send a few updates in between).
  */
-function choiceState(pending: SimPending, previous: SimSnapshot[], seed: string, sources: DeckSources): SimConversion | null {
+/**
+ * An earlier position with what the table shows now: a Legend face-up now was this one when it was face-down
+ * then (a Call reveals it), and cards of yours that came out of your deck since (drawn, trashed by an effect
+ * such as V: Streetkid's "Trash 3") are put on top of the deck, so the replayed move meets the same cards.
+ */
+export function withLaterKnowledge(prev: SimSnapshot, now: SimSnapshot): SimSnapshot {
+  const me = now.self?.playerId;
+  if (!me) return prev;
+  const known = new Map<string, SimCard>();
+  const all = (p: SimPlayer | undefined) => [...(p?.hand ?? []), ...(p?.field ?? []), ...(p?.field ?? []).flatMap((c) => (c.attachments ?? []).filter((a): a is SimCard => typeof a === "object")), ...(p?.legends ?? []), ...(p?.trash ?? []), ...(p?.eddies ?? [])];
+  for (const p of Object.values(now.players ?? {})) for (const c of all(p)) if (c.id && c.cardId) known.set(c.id, c);
+  const out = structuredClone(prev);
+  const before = new Set<string>();
+  for (const [pid, p] of Object.entries(out.players ?? {})) {
+    for (const c of all(p)) {
+      if (!c.id) continue;
+      before.add(c.id);
+      const k = known.get(c.id);
+      if (!c.cardId && k?.cardId && pid === me) c.cardId = k.cardId;
+    }
+  }
+  const mine = now.players?.[me];
+  const fromDeck = all(mine)
+    .filter((c) => c.id && c.cardId && !before.has(c.id) && c.zone !== "eddie")
+    .map((c) => c.cardId!);
+  if (fromDeck.length && out.players?.[me]) out.players[me]!.deckTop = fromDeck;
+  return out;
+}
+
+function choiceState(now: SimSnapshot, pending: SimPending, previous: SimSnapshot[], seed: string, sources: DeckSources): SimConversion | null {
   const source = pending.sourceCard?.id;
   if (!source) return null;
   // The site splits one of our moves in two (attack → its target, Gear → its host): rank those moves.
   const splitMove = /attack_target|equip|attach|host/i.test(pending.type ?? "");
   let fallback: SimConversion | null = null;
-  for (const prev of previous) {
+  for (const earlier of previous) {
+    const prev = withLaterKnowledge(earlier, now);
     const conv = convertSimSnapshot(prev, seed, [], undefined, sources);
     if (!conv.ok) continue;
     const engineId = [...conv.simIdOf].find(([, sim]) => sim === source)?.[0];
     if (!engineId) continue;
-    const candidates = legalActions(conv.state, conv.viewer).filter((x) => mentions(x, engineId));
+    // Only the moves this choice belongs to: the target of your declared attack is one of that attacker's
+    // attacks (not a Gear for it, which the hand may also hold); the host of a Gear is one of that Gear's plays.
+    const all = legalActions(conv.state, conv.viewer);
+    const attacker = /attack/i.test(pending.type ?? "") || (pending.attackContext && !pending.attackContext.targetId);
+    const arg = (x: Action, k: string) => (x.args as Record<string, unknown> | undefined)?.[k];
+    const candidates = attacker
+      ? all.filter((x) => (x.move === "attackRival" || x.move === "attackUnit") && arg(x, "attackerId") === engineId)
+      : /equip|attach|host/i.test(pending.type ?? "")
+        ? all.filter((x) => x.move === "playCard" && arg(x, "cardId") === engineId)
+        : all.filter((x) => mentions(x, engineId));
     const asRoot = candidates.length > 1 ? { ...conv, only: candidates.map((a) => coachKey(a.move, a.args)) } : null;
     if (splitMove && asRoot) return asRoot;
     fallback ??= asRoot;
-    for (const a of candidates) {
-      let next = applyAction(conv.state, conv.viewer, a);
-      // Up to the choice: your forced steps, and the rival letting an attack through (the site shows
-      // your choice, so the attack went on — e.g. which Gig to steal).
-      for (let step = 0; next && step < 8; step++) {
-        const turn = actorOf(next);
-        if (!turn) break;
-        const options = legalActions(next, turn.pid);
-        if (turn.pid === conv.viewer) {
-          if (next.G.turnMetadata.pendingChoice && options.length > 1) return { ok: true, state: next, viewer: conv.viewer, simIdOf: conv.simIdOf, ...(conv.notes ? { notes: conv.notes } : {}) };
-          if (options.length !== 1 || !next.G.attackState) break;
-          next = applyAction(next, turn.pid, options[0]!);
-        } else {
-          const pass = options.find((o) => o.move === "passPhase") ?? options.find((o) => o.move === "resolveAttack") ?? options.find((o) => !PLAYS.has(o.move));
-          if (!pass || !next.G.attackState) break;
-          next = applyAction(next, turn.pid, pass);
-        }
-      }
+    // The moves that may have led here: those naming the card first, then any other (a trigger such as
+    // Arasaka Emergency Radioport's "when this Legend is spent" opens a choice from a card the move does not name).
+    const rest = all.filter((x) => !candidates.includes(x) && x.move !== "passPhase");
+    const found = reachChoice(conv.state, conv.viewer, candidates, engineId, pending) ?? reachChoice(conv.state, conv.viewer, rest, engineId, pending);
+    if (found) {
+      syncGigs(found, now, conv.viewer as string);
+      return { ok: true, state: found, viewer: conv.viewer, simIdOf: conv.simIdOf, ...(conv.notes ? { notes: conv.notes } : {}) };
     }
   }
   return fallback;
+}
+
+/**
+ * The Gigs as the site shows them now, on a replayed position (an earlier step of the same move may have
+ * changed them): each player's Gigs get the site's values, die type by die type; a die the replay left with
+ * the other player is moved over.
+ */
+function syncGigs(s: MatchState, now: SimSnapshot, viewer: string): void {
+  const me = now.self?.playerId;
+  const pidOf = (sim: string) => (sim === me ? viewer : (Object.keys(s.G.players).find((p) => p !== viewer) ?? viewer));
+  for (const [sim, sp] of Object.entries(now.players ?? {})) {
+    const pid = pidOf(sim);
+    const used = new Set<string>();
+    for (const d of sp.gigDice ?? []) {
+      const type = (d.label ?? `d${d.sides ?? 0}`).toLowerCase();
+      const mine = s.G.players[pid]!.gigArea as string[];
+      let id = mine.find((x) => !used.has(x) && String(s.G.gigDice[x]!.dieType).toLowerCase() === type && s.G.gigDice[x]!.faceValue === d.value) ?? mine.find((x) => !used.has(x) && String(s.G.gigDice[x]!.dieType).toLowerCase() === type);
+      if (!id) {
+        // The replay has this die elsewhere (with the other player, or not rolled): bring it here.
+        const other = Object.values(s.G.gigDice).find((g) => !used.has(g.id as string) && String(g.dieType).toLowerCase() === type && !mine.includes(g.id as string) && (g.location === "gigArea" || (g.ownerId as string) === pid));
+        if (!other) continue;
+        id = other.id as string;
+        for (const pl of Object.values(s.G.players)) {
+          pl.gigArea = (pl.gigArea as string[]).filter((x) => x !== id) as never;
+          pl.fixerArea = (pl.fixerArea as string[]).filter((x) => x !== id) as never;
+        }
+        mine.push(id);
+        other.location = "gigArea";
+        other.ownerId = pid as never;
+      }
+      used.add(id);
+      s.G.gigDice[id]!.faceValue = d.value ?? s.G.gigDice[id]!.faceValue;
+    }
+  }
+}
+
+/** Card names (and choice option ids) an action refers to, for matching the site's option labels. */
+function optionWords(s: MatchState, a: Action): string[] {
+  const out: string[] = [];
+  for (const v of Object.values((a.args ?? {}) as Record<string, unknown>).flat()) {
+    if (typeof v !== "string") continue;
+    const c = s.G.cardIndex[v];
+    if (c) out.push(norm(catalog().engineCatalog.get(c.definitionId)?.name ?? ""));
+    else if (s.G.gigDice[v]) out.push(norm(`${s.G.gigDice[v]!.dieType} ${s.G.gigDice[v]!.faceValue}`), norm(String(s.G.gigDice[v]!.dieType)));
+    else out.push(norm(v));
+  }
+  return out.filter(Boolean);
+}
+const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+
+/**
+ * Replay each move (and, for an effect in several steps, each answer to its earlier steps) until a choice of
+ * yours from the site's source card opens; when the site lists its options, the step whose options match
+ * them best is taken (e.g. River Ward: "which Gear" first, then "which host" — the site may show the second).
+ */
+function reachChoice(start: MatchState, viewer: PlayerId, moves: Action[], sourceId: string, pending: SimPending): MatchState | null {
+  const labels = (pending.options ?? []).map(norm).filter(Boolean);
+  let best: { state: MatchState; score: number; depth: number } | null = null;
+  let budget = 600;
+  const consider = (s: MatchState, depth: number) => {
+    const options = legalActions(s, viewer);
+    if (options.length < 2) return;
+    // How many of the site's labels this choice's options name (all of them when the site gives none).
+    const words = options.map((o) => optionWords(s, o));
+    // A label matched by a whole word (a card's name, "D8 5") counts fully, by a part of it ("D8") half.
+    const match = (l: string) => Math.max(0, ...words.flatMap((ws) => ws.map((w) => (!w ? 0 : w === l || l.includes(w) ? (w.length >= l.length * 0.6 ? 1 : 0.5) : w.includes(l) ? 0.8 : 0))));
+    const score = labels.length ? labels.reduce((sum, l) => sum + match(l), 0) / labels.length : 1;
+    if (!best || score > best.score || (score === best.score && depth < best.depth)) best = { state: s, score, depth };
+  };
+  const follow = (s: MatchState | null, depth: number) => {
+    if (--budget < 0) return;
+    // Your forced steps, and the rival letting an attack through (the site shows your choice, so the
+    // attack went on — e.g. which Gig to steal).
+    for (let step = 0; s && step < 8; step++) {
+      const turn = actorOf(s);
+      if (!turn) return;
+      const options = legalActions(s, turn.pid);
+      if (turn.pid === viewer) {
+        const pc = s.G.turnMetadata.pendingChoice as { payload?: { sourceCardId?: string } } | undefined;
+        if (pc && options.length > 1) {
+          const same = pc.payload?.sourceCardId === sourceId;
+          if (same || s.G.attackState) consider(s, depth);
+          // A later step (of the same effect, or after another card's choice — e.g. which trigger first):
+          // answer this one each way, a few levels deep.
+          if (depth < 3 && !(same && best && (best as { score: number }).score === 1)) for (const o of options.slice(0, 8)) follow(applyAction(s, viewer, o), depth + 1);
+          return;
+        }
+        if (options.length !== 1 || (!s.G.attackState && !pc)) return;
+        s = applyAction(s, turn.pid, options[0]!);
+      } else {
+        const pass = options.find((o) => o.move === "passPhase") ?? options.find((o) => o.move === "resolveAttack") ?? options.find((o) => !PLAYS.has(o.move));
+        if (!pass || !s.G.attackState) return;
+        s = applyAction(s, turn.pid, pass);
+      }
+    }
+  };
+  for (const a of moves) {
+    follow(applyAction(start, viewer, a), 0);
+    if (best && (best as { score: number }).score === 1 && !labels.length) break;
+  }
+  return (best as { state: MatchState } | null)?.state ?? null;
 }
 
 /** Set a game up with both lists and play the setup with the greedy bot (any finished setup will do). */
@@ -329,7 +458,7 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
     const attack = pending.attackContext;
     if (attack?.attackerId && attack.attackerPlayerId && attack.attackerPlayerId !== me)
       return defenseState(snap, pending, attack.attackerPlayerId, seed, sources) ?? { ok: false, reason: `Your choice: ${decision.label}` };
-    return choiceState(pending, previous, seed, sources) ?? { ok: false, reason: `Your choice: ${decision.label}` };
+    return choiceState(snap, pending, previous, seed, sources) ?? { ok: false, reason: `Your choice: ${decision.label}` };
   }
 
   const lists = decksFor(snap, me, rival, sources);
@@ -443,6 +572,16 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
     }
     // Deck: everything else (its order is unknown to the viewer anyway).
     for (const list of pools.values()) for (const id of list) place(id, "deck");
+    // Cards known to come off the top next (withLaterKnowledge): first in the deck, in that order.
+    if (sp.deckTop?.length) {
+      const top: string[] = [];
+      for (const cardId of sp.deckTop) {
+        const def = simSlug(cardId) ? catalog().bySlug(simSlug(cardId)!) : undefined;
+        const i = def ? zones.deck!.findIndex((id) => !top.includes(id) && s.G.cardIndex[id]!.definitionId === def.id) : -1;
+        if (i >= 0) top.push(zones.deck!.splice(i, 1)[0]!);
+      }
+      zones.deck = [...top, ...zones.deck!];
+    }
     // A Legend on none of the shown places has left the game (Go Solo, then off the field): never in the deck.
     for (const id of legendPool) place(id, "removedFromGame");
     // More cards left than the site's deck count: the rest was removed from the game.

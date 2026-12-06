@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { deckFromText } from "@cpai/core";
-import { metaPool, roundtrip } from "./roundtrip-lib.ts";
+import { choiceRoundtrip, metaPool, roundtrip } from "./roundtrip-lib.ts";
 
 const args: Record<string, string> = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -19,4 +19,11 @@ console.log(`${games} games, ${positions} positions read back.`);
 const rows = [...problems].sort((a, b) => b[1].n - a[1].n);
 if (!rows.length) console.log("No differences.");
 for (const [k, v] of rows.slice(0, Number(args.examples ?? 30))) console.log(`${String(v.n).padStart(5)}  ${k}
+       e.g. ${v.example.slice(0, 300)}`);
+const ch = choiceRoundtrip(mine ? [mine, ...metaPool()] : metaPool(), games, args["dump-choices"]);
+console.log(`
+Choices: ${ch.choices} read back.`);
+const crow = [...ch.problems].sort((a, b) => b[1].n - a[1].n);
+if (!crow.length) console.log("No differences.");
+for (const [k, v] of crow.slice(0, 30)) console.log(`${String(v.n).padStart(5)}  ${k}
        e.g. ${v.example.slice(0, 300)}`);

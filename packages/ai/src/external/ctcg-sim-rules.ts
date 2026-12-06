@@ -45,6 +45,8 @@ export interface SimPlayer {
   gigDice?: SimDie[];
   soldCardThisTurn?: boolean;
   calledLegendThisTurn?: boolean;
+  /** Set by the converter, not the site: cards known to be next on top of this player's deck. */
+  deckTop?: string[];
 }
 export interface SimSnapshot {
   room?: {

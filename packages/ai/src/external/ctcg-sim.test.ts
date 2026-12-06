@@ -186,6 +186,21 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
     expect(advice.moves.every((m) => m.move === "attackRival" || m.move === "attackUnit")).toBe(true);
   });
 
+  it("attack target with a Gear in hand: still only the attacks, never the Gear onto the attacker (reported)", () => {
+    // The reported game: Rockn' Rockerboy attacking, Mantis Blades and Satori in hand; the tip was "Play a Card:
+    // Mantis Blades → Rockn' Rockerboy" while the site asked for the target. Here: Mandibular Upgrade in hand.
+    const withGear = structuredClone(mainT5);
+    const me = withGear.self!.playerId!;
+    withGear.players![me]!.hand!.push({ id: "gear-in-hand", cardId: "mandibular_upgrade", name: "Mandibular Upgrade", type: "Gear", zone: "hand", faceDown: false });
+    withGear.players![me]!.handCount = withGear.players![me]!.hand!.length;
+    const pending = structuredClone(withGear);
+    pending.controls = { pending: atk.attackTargetPending as never, primaryActions: [] };
+    const r = convertSimSnapshot(pending, "t", [withGear]);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.only?.length).toBe(2);
+    expect(r.only!.every((k) => /^attack(Rival|Unit)/.test(k))).toBe(true);
+  });
+
   it("which Gig to steal: the attack is replayed through the rival letting it in", () => {
     const steal = withPending(atk.stealPending, (s) => {
       s.game!.turnStep = "attack";
