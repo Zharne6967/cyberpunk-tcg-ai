@@ -40,6 +40,7 @@ const CSS = `
 .more { border-top: 1px solid #262630; padding: 6px 8px; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
 .row { display: flex; gap: 6px; } .row span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .row b { color: #8a8a9c; font-weight: 600; }
 .good { color: #3dff9a; } .cost { color: #ff8aa8; } .sub { color: #8a8a9c; margin-top: 3px; }
+.report { color: #ff8aa8; cursor: pointer; text-decoration: underline; }
 `;
 
 let enabled = false;
@@ -116,7 +117,7 @@ function render() {
           const b = buttonFor(m);
           return `<div class="row"><span>${esc(b ? `${b} · ${m.label}` : m.label)}</span><b>${pct(m.winRate)}</b></div>`;
         })
-        .join("")}${a.iterations ? `<div class="sub">${a.iterations} simulations from what you can see${view.cores > 1 ? ` (${view.cores} cores)` : ""}</div>` : ""}${view.notes.map((x) => `<div class="sub">${esc(x)}</div>`).join("")}</div>`;
+        .join("")}${a.iterations ? `<div class="sub">${a.iterations} simulations from what you can see${view.cores > 1 ? ` (${view.cores} cores)` : ""}</div>` : ""}${view.notes.map((x) => `<div class="sub">${esc(x)}</div>`).join("")}<div class="sub"><span class="report" data-r>${reported === shown ? "Saved: send it from the extension button" : "Report a bad tip"}</span></div></div>`;
     }
   } else {
     line = `<div class="line muted">${esc(view.text)}</div>`;
@@ -125,6 +126,14 @@ function render() {
 }
 
 box.addEventListener("click", (e) => {
+  // A tip that looks wrong: the position and the advice are kept (on this computer) to be checked later.
+  if ((e.target as HTMLElement).closest("[data-r]") && view.kind === "advice" && reported !== shown) {
+    const report = { at: new Date().toISOString(), version: chrome.runtime.getManifest().version, snapshot, previous: history, advice: view.advice, notes: view.notes };
+    chrome.storage.local.get({ reports: [] }).then((v: { reports: unknown[] }) => chrome.storage.local.set({ reports: [...v.reports, report].slice(-30) }));
+    reported = shown;
+    render();
+    return;
+  }
   if ((e.target as HTMLElement).closest("[data-t]") && view.kind === "advice") {
     expanded = !expanded;
     render();
@@ -183,6 +192,8 @@ async function ask(key: string, snap: SimSnapshot) {
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** The position whose tip was reported as bad (once per position). */
+let reported = "";
 function update() {
   clearTimeout(timer);
   if (enabled && !snapshot && readError) {

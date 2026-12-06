@@ -40,6 +40,17 @@ przeciążania serwisu i automatyzacji do manipulowania meczami/rankingiem — n
   rdzeniach przez `chrome.offscreen` (strona bez okna + do 8 Web Workerów), czas myślenia 1.5 / 3 / 8 s.
   Sprawdzone na stronie testowej w przeglądarce: 8 wątków, 2376 symulacji w 3.2 s przy zajętym procesorze.
   **W prawdziwym Chrome nie sprawdzone** (panel przeglądarki nie ładuje wtyczek) — pierwsze użycie gracza jest testem.
+- Konwerter brał stół bez zmian siły „do końca tury” (Program, umiejętność Legendy, np. +2 od Johnny'ego: Rocking
+  Renegade) — Coach źle liczył walki. Teraz różnica między siłą ze strony (`power`) a naszą idzie jako efekt
+  `powerModifier` do końca tury (test w `ctcg-sim.test.ts`). Inne efekty tury (np. „może atakować spent Unit”) nadal nie.
+- „Report a bad tip” w szczegółach okienka zapisuje pozycję + podpowiedź (do 30, lokalnie); w przycisku wtyczki
+  Download daje plik. `pnpm review-tips --file plik.json` odtwarza każdą pozycję, pokazuje stół tak, jak go widział
+  Coach, i liczy ją dłużej — widać, czy błąd to zły odczyt/zasady, czy za krótkie liczenie.
+- Szukanie gotowych botów (2026-12-06): na GitHubie są podobne projekty fanowskie (renatom11/cyberpunk-tcg — Python,
+  heurystyka + sieć wartości; Sorris/cyberpunktcg_bott_trainer — Python, ISMCTS + ocena z 20 000 partii self-play;
+  orzdk/cyber-sim-sdk — SDK botów do PUNKSIM; TheCardGoat/tcg-engines — nasz silnik, ma bot-lab i porównanie z botem
+  Expert ChoomBattlera). Żaden nie pokazuje bota mocniejszego od ludzi; podejście (silnik + ISMCTS + wyuczona ocena)
+  jest to samo co nasze. Nasz silnik = najnowszy commit upstream (6de59de, 2026-10-09).
 - Przyczyna „nie czyta kart” z gry gracza w pokoju prywatnym nieodtworzona (moje karty przeglądarki mają jedną
   tożsamość gracza); 0.1.7 omija najbardziej prawdopodobną (ukryte listy talii).
 

@@ -27,7 +27,8 @@
     "lab": "tsx tools/sim/src/lab.ts",
     "ladder": "tsx tools/sim/src/ladder.ts",
     "sim-meta": "tsx tools/sim/src/sim-meta.ts",
-    "rate": "tsx tools/sim/src/rate.ts"
+    "rate": "tsx tools/sim/src/rate.ts",
+    "review-tips": "tsx tools/sim/src/review-tips.ts"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",

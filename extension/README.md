@@ -73,6 +73,8 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Wybory, których nie da się tak odtworzyć (np. efekt karty rywala), nadal tylko opisuje:
   „Your choice: …” albo „Rival is choosing”.
 - Nie czyta jeszcze efektów „do końca tury” z kart programów — wtedy podpowiedź jest przybliżona.
+- 0.1.7: Coach widzi zmiany siły z tej tury (Program, umiejętność Legendy); „Report a bad tip” w szczegółach
+  okienka zapisuje złą podpowiedź z pozycją — w przycisku wtyczki **BAD TIPS → Download** daje plik do wysłania.
 - 0.1.7: działa też, gdy strona nie pokazuje list talii (Twoja wklejona lista, lista rywala z raportów mety),
   liczy na kilku rdzeniach, ustawiany czas myślenia.
 - 0.1.6: odczyt strony odporny na nietypowe dane (zamiast milczeć, pokazuje powód), po instalacji albo

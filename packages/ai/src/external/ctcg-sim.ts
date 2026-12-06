@@ -7,7 +7,7 @@
  * overwritten from the snapshot. Cards the viewer cannot see get arbitrary copies from the rest of that
  * player's list — the coach's search re-deals all of them from the viewer's information set anyway.
  */
-import { LocalEngine, createMatchState, createPlayerId, recomputeActiveEffects, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
+import { LocalEngine, createMatchState, createPlayerId, getEffectivePowerFromCatalog, recomputeActiveEffects, type MatchState, type PlayerId } from "@tcg/cyberpunk-engine";
 import { getCatalog, toEngineDeckList, type Deck } from "@cpai/core";
 import { coachKey } from "@cpai/core/protocol";
 import { decideBotCommand, ensureRegistry } from "../decide.ts";
@@ -506,6 +506,26 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
     tm.pendingChoice = { type: "gainGig", chooserId: viewer, effectId: "start-phase", payload: { allowedDieIds: [...allowed] } } as never;
   }
   recomputeActiveEffects(s);
+  // Power changes for this turn that the site shows (a Program, a Legend's ability, an attack bonus…): the
+  // table was rebuilt without them, so each difference is added back as a power effect until the end of the turn.
+  for (const [simPid] of Object.entries(pidOf))
+    for (const c of players[simPid]?.field ?? []) {
+      if (typeof c.power !== "number" || !c.id) continue;
+      const id = [...simIdOf].find(([, sim]) => sim === c.id)?.[0];
+      if (!id || s.G.cardIndex[id]?.zone !== "field") continue;
+      const diff = c.power - getEffectivePowerFromCatalog(s, id, engineCat);
+      if (!diff || Math.abs(diff) > 30) continue;
+      s.G.activeEffects.push({
+        id: `e${s.G.nextEffectId++}`,
+        sourceCardId: id as never,
+        targetCardId: id as never,
+        kind: "powerModifier",
+        powerModifier: diff,
+        duration: "turn",
+        origin: "imperative",
+        abilityIndex: 0,
+      } as never);
+    }
   if (!legalActions(s, activePid as PlayerId).length) return { ok: false, reason: "No move found" };
   return withNotes({ ok: true, state: s, viewer, simIdOf });
 }

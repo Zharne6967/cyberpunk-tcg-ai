@@ -64,3 +64,23 @@ document.getElementById("refreshMeta")!.addEventListener("click", () => {
   metaLine.textContent = "Reading…";
   chrome.runtime.sendMessage({ type: "refreshMeta" }).then(showMeta);
 });
+
+// Tips reported as bad (box details → "Report a bad tip"): saved on this computer, downloaded as one file to send.
+const reportsLine = document.getElementById("reports") as HTMLParagraphElement;
+const showReports = () =>
+  chrome.storage.local.get({ reports: [] }).then((v: { reports: unknown[] }) => {
+    reportsLine.textContent = v.reports.length ? `${v.reports.length} saved. Download the file and send it to have them checked.` : "None saved. In the box details: Report a bad tip.";
+  });
+showReports();
+document.getElementById("downloadReports")!.addEventListener("click", () =>
+  chrome.storage.local.get({ reports: [] }).then((v: { reports: unknown[] }) => {
+    if (!v.reports.length) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(v.reports, null, 1)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `coach-bad-tips-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }),
+);
+document.getElementById("clearReports")!.addEventListener("click", () => chrome.storage.local.set({ reports: [] }).then(showReports));

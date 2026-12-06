@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildPlayerPrompt, filterMatchView } from "@tcg/cyberpunk-engine";
+import { buildPlayerPrompt, filterMatchView, getEffectivePowerFromCatalog } from "@tcg/cyberpunk-engine";
 import { getCatalog } from "@cpai/core";
 import { legalActions } from "../ismcts/actions.ts";
 import { coachAdvice } from "../coach.ts";
@@ -272,5 +272,19 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
     expect(both.notes?.join(" ")).toMatch(/the one you pasted/);
     const hand = (filterMatchView(both.state, both.viewer).players.p1!.zones.hand as { cardName: string }[]).map((c) => c.cardName).sort();
     expect(hand).toEqual(snap.players![me]!.hand!.map((c) => c.name!.split(":")[0]).sort());
+  });
+
+  it("keeps this turn's power changes the site shows (a Program, a Legend's ability)", () => {
+    const base = fixture("solo-main-t3");
+    const plain = convertSimSnapshot(base);
+    if (!plain.ok) throw new Error(plain.reason);
+    // A Unit of either player on the table, with the power our engine gives it.
+    const [engineId, simId] = [...plain.simIdOf].find(([id]) => plain.state.G.cardIndex[id]!.zone === "field" && getCatalog().engineCatalog.get(plain.state.G.cardIndex[id]!.definitionId)!.type === "unit")!;
+    const before = getEffectivePowerFromCatalog(plain.state, engineId, getCatalog().engineCatalog);
+    const boosted = structuredClone(base);
+    for (const pl of Object.values(boosted.players!)) for (const c of pl.field ?? []) if (c.id === simId) c.power = before + 2;
+    const r = convertSimSnapshot(boosted);
+    if (!r.ok) throw new Error(r.reason);
+    expect(getEffectivePowerFromCatalog(r.state, engineId, getCatalog().engineCatalog)).toBe(before + 2);
   });
 });
