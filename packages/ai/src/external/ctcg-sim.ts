@@ -14,14 +14,86 @@ import { decideBotCommand, ensureRegistry } from "../decide.ts";
 import { actorOf, applyAction, legalActions, type Action } from "../ismcts/actions.ts";
 
 export * from "./ctcg-sim-rules.ts";
-import { simDecision, type SimCard, type SimPending, type SimSnapshot } from "./ctcg-sim-rules.ts";
+import { simDecision, type SimCard, type SimPending, type SimPlayer, type SimSnapshot } from "./ctcg-sim-rules.ts";
+import { fitToSeen, guessDeckFromMeta, type SeenCards, type SimMeta } from "./sim-meta.ts";
+import bundledMeta from "../../../../data/meta/sim-meta.json" with { type: "json" };
 
 // ---- conversion
 
 export type SimConversion =
-  /** only: the coach ranks just these moves (coachKey) — the site asks which of them, e.g. the attack's target. */
-  | { ok: true; state: MatchState; viewer: PlayerId; simIdOf: Map<string, string>; only?: string[] }
+  /**
+   * only: the coach ranks just these moves (coachKey) — the site asks which of them, e.g. the attack's target.
+   * notes: where a deck list came from when the site did not show it (your pasted list, a meta list).
+   */
+  | { ok: true; state: MatchState; viewer: PlayerId; simIdOf: Map<string, string>; only?: string[]; notes?: string[] }
   | { ok: false; reason: string };
+
+/**
+ * Deck lists for games where the site does not show them: the list you pasted into the extension, and
+ * what people play (the site's meta reports) for a rival whose list is hidden.
+ */
+export interface DeckSources {
+  mine?: Deck | null;
+  meta?: SimMeta | null;
+}
+
+/** Every card of this player the snapshot shows (field, Gear, trash, face-up Eddies, hand, Legends). */
+export function seenOf(p: SimPlayer | undefined, legendIds: string[] = []): SeenCards {
+  const legends = new Set<string>();
+  const cards: Record<string, number> = {};
+  for (const id of legendIds) {
+    const slug = simSlug(id);
+    if (slug) legends.add(slug);
+  }
+  const add = (c: SimCard | string | undefined) => {
+    if (!c || typeof c === "string" || !c.cardId || c.faceDown) return;
+    const slug = simSlug(c.cardId);
+    if (!slug) return;
+    if (catalog().bySlug(slug)?.type === "legend") legends.add(slug);
+    else cards[slug] = (cards[slug] ?? 0) + 1;
+  };
+  for (const c of p?.field ?? []) {
+    add(c);
+    for (const a of c.attachments ?? []) add(a);
+  }
+  for (const zone of [p?.legends, p?.trash, p?.eddies, p?.hand]) for (const c of zone ?? []) add(c);
+  return { legends: [...legends], cards };
+}
+
+const short = (d: Deck) =>
+  d.legends
+    .map((l) => catalog().bySlug(l)?.name ?? l)
+    .join(" / ");
+
+/** Both deck lists: from the site when it shows them, otherwise from your pasted list or the meta reports. */
+function decksFor(snap: SimSnapshot, me: string, rival: string, sources: DeckSources): { d1: Deck; d2: Deck; notes: string[] } | null {
+  const sel = snap.room?.deckSelections ?? {};
+  const meta = sources.meta?.decks?.length ? sources.meta : (bundledMeta as unknown as SimMeta);
+  const notes: string[] = [];
+  const seenMe = seenOf(snap.players?.[me], sel[me]?.deckLegendIds ?? []);
+  let d1 = deckFrom(sel[me], "you");
+  if (!d1 && sources.mine?.legends?.length === 3) {
+    d1 = fitToSeen({ ...sources.mine, id: "you" }, seenMe);
+    notes.push("Your list: the one you pasted in the extension");
+  }
+  if (!d1) {
+    const g = guessDeckFromMeta(seenMe, meta, "you");
+    if (g) {
+      d1 = g.deck;
+      notes.push(`Your list is hidden: playing as ${short(g.deck)} from the meta (paste yours in the extension)`);
+    }
+  }
+  let d2 = deckFrom(sel[rival], "rival");
+  if (!d2) {
+    const g = guessDeckFromMeta(seenOf(snap.players?.[rival], sel[rival]?.deckLegendIds ?? []), meta, "rival");
+    if (g) {
+      d2 = g.deck;
+      const share = g.from.share ? `, ${g.from.share}% of decks` : "";
+      notes.push(`Rival's list is hidden: the likeliest meta list, ${short(g.deck)}${share}`);
+    }
+  }
+  return d1 && d2 ? { d1, d2, notes } : null;
+}
 
 const catalog = () => getCatalog();
 
@@ -113,7 +185,7 @@ function setupState(snap: SimSnapshot, d1: Deck, d2: Deck, me: string, rival: st
  * A rival attack you answer (React Step): the rival's Main Phase is rebuilt with the attacker still ready,
  * the same attack is declared in our engine, and the rival's own steps run until it is your response.
  */
-function defenseState(snap: SimSnapshot, pending: SimPending, rivalSim: string, seed: string): SimConversion | null {
+function defenseState(snap: SimSnapshot, pending: SimPending, rivalSim: string, seed: string, sources: DeckSources): SimConversion | null {
   const ctx = pending.attackContext!;
   const rewound = structuredClone(snap);
   const attacker = rewound.players?.[rivalSim]?.field?.find((c) => c.id === ctx.attackerId);
@@ -121,7 +193,7 @@ function defenseState(snap: SimSnapshot, pending: SimPending, rivalSim: string, 
   attacker.exhausted = false;
   if (attacker.effects) attacker.effects = attacker.effects.filter((e) => e !== "spent");
   rewound.controls = { pending: null, primaryActions: [] };
-  const conv = convertSimSnapshot(rewound, seed, [], rivalSim);
+  const conv = convertSimSnapshot(rewound, seed, [], rivalSim, sources);
   if (!conv.ok) return null;
   const engineOf = (sim: string | null | undefined) => (sim ? [...conv.simIdOf].find(([, x]) => x === sim)?.[0] : undefined);
   const attackerId = engineOf(ctx.attackerId);
@@ -136,7 +208,7 @@ function defenseState(snap: SimSnapshot, pending: SimPending, rivalSim: string, 
   for (let step = 0; next && step < 8; step++) {
     const turn = actorOf(next);
     if (!turn) return null;
-    if (turn.pid === conv.viewer) return legalActions(next, conv.viewer).length > 1 ? { ok: true, state: next, viewer: conv.viewer, simIdOf: conv.simIdOf } : null;
+    if (turn.pid === conv.viewer) return legalActions(next, conv.viewer).length > 1 ? { ok: true, state: next, viewer: conv.viewer, simIdOf: conv.simIdOf, ...(conv.notes ? { notes: conv.notes } : {}) } : null;
     // The rival's own steps of the attack (its {Attack} effects): the first option (the site already went past them).
     const options = legalActions(next, turn.pid);
     if (!options.length) return null;
@@ -156,14 +228,14 @@ const mentions = (a: Action, id: string) => JSON.stringify(a.args ?? {}).include
  * the last decision before it — the same card, played or used in our engine, must open a choice of
  * yours. Earlier snapshots are tried too (the site may send a few updates in between).
  */
-function choiceState(pending: SimPending, previous: SimSnapshot[], seed: string): SimConversion | null {
+function choiceState(pending: SimPending, previous: SimSnapshot[], seed: string, sources: DeckSources): SimConversion | null {
   const source = pending.sourceCard?.id;
   if (!source) return null;
   // The site splits one of our moves in two (attack → its target, Gear → its host): rank those moves.
   const splitMove = /attack_target|equip|attach|host/i.test(pending.type ?? "");
   let fallback: SimConversion | null = null;
   for (const prev of previous) {
-    const conv = convertSimSnapshot(prev, seed);
+    const conv = convertSimSnapshot(prev, seed, [], undefined, sources);
     if (!conv.ok) continue;
     const engineId = [...conv.simIdOf].find(([, sim]) => sim === source)?.[0];
     if (!engineId) continue;
@@ -180,7 +252,7 @@ function choiceState(pending: SimPending, previous: SimSnapshot[], seed: string)
         if (!turn) break;
         const options = legalActions(next, turn.pid);
         if (turn.pid === conv.viewer) {
-          if (next.G.turnMetadata.pendingChoice && options.length > 1) return { ok: true, state: next, viewer: conv.viewer, simIdOf: conv.simIdOf };
+          if (next.G.turnMetadata.pendingChoice && options.length > 1) return { ok: true, state: next, viewer: conv.viewer, simIdOf: conv.simIdOf, ...(conv.notes ? { notes: conv.notes } : {}) };
           if (options.length !== 1 || !next.G.attackState) break;
           next = applyAction(next, turn.pid, options[0]!);
         } else {
@@ -242,7 +314,7 @@ const defaultMeta = () => ({
  * Rebuild the viewer's decision point. `previous`: the viewer's last Main/Start Phase positions (a choice
  * is replayed from them). `activeSim` (internal): rebuild the rival's Main Phase instead (React Step).
  */
-export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previous: SimSnapshot[] = [], activeSim?: string): SimConversion {
+export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previous: SimSnapshot[] = [], activeSim?: string, sources: DeckSources = {}): SimConversion {
   ensureRegistry();
   const me = snap.self?.playerId ?? undefined;
   const game = snap.game ?? {};
@@ -256,15 +328,16 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
     const pending = (typeof snap.controls?.pending === "object" ? snap.controls.pending : null) ?? {};
     const attack = pending.attackContext;
     if (attack?.attackerId && attack.attackerPlayerId && attack.attackerPlayerId !== me)
-      return defenseState(snap, pending, attack.attackerPlayerId, seed) ?? { ok: false, reason: `Your choice: ${decision.label}` };
-    return choiceState(pending, previous, seed) ?? { ok: false, reason: `Your choice: ${decision.label}` };
+      return defenseState(snap, pending, attack.attackerPlayerId, seed, sources) ?? { ok: false, reason: `Your choice: ${decision.label}` };
+    return choiceState(pending, previous, seed, sources) ?? { ok: false, reason: `Your choice: ${decision.label}` };
   }
 
-  const d1 = deckFrom(snap.room?.deckSelections?.[me], "you");
-  const d2 = deckFrom(snap.room?.deckSelections?.[rival], "rival");
-  if (!d1 || !d2) return { ok: false, reason: "Deck lists are not visible in this game" };
-  if (decision.kind === "order") return { ok: true, state: structuredClone(freshState(d1, d2, seed).getState()), viewer: createPlayerId("p1"), simIdOf: new Map() };
-  if (decision.kind === "mulligan") return setupState(snap, d1, d2, me, rival, seed);
+  const lists = decksFor(snap, me, rival, sources);
+  if (!lists) return { ok: false, reason: "Deck lists are not visible in this game: paste your deck in the extension" };
+  const { d1, d2, notes } = lists;
+  const withNotes = (r: SimConversion): SimConversion => (r.ok && notes.length ? { ...r, notes } : r);
+  if (decision.kind === "order") return withNotes({ ok: true, state: structuredClone(freshState(d1, d2, seed).getState()), viewer: createPlayerId("p1"), simIdOf: new Map() });
+  if (decision.kind === "mulligan") return withNotes(setupState(snap, d1, d2, me, rival, seed));
   const phase = decision.kind;
   const activePid = activeSim && activeSim !== me ? "p2" : "p1";
   const s = baseState(d1, d2, seed);
@@ -434,5 +507,5 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
   }
   recomputeActiveEffects(s);
   if (!legalActions(s, activePid as PlayerId).length) return { ok: false, reason: "No move found" };
-  return { ok: true, state: s, viewer, simIdOf };
+  return withNotes({ ok: true, state: s, viewer, simIdOf });
 }

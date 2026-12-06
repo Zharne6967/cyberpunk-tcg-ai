@@ -100,4 +100,16 @@ Main Deck
     expect(codes).toContain("SIDEBOARD_SIZE");
     expect(codes).toContain("SIDEBOARD_LEGEND");
   });
+
+  it("reads section headers written as comments (// Units (17), // Sideboard (7))", () => {
+    const d = deckFromText(
+      ["# Johnny Royce River", "", "// Legends (3)", "1 Johnny Silverhand: Rocking Renegade", "1 River Ward: Detective on the Hunt", "1 Royce: Psycho on the Edge", "", "// Units (17)", "3 Johnny Silverhand: Never Stop Fighting", "2 Rockn' Rockerboy", "// Gears (16)", "3 Mantis Blades", "// Programs (8)", "3 Industrial Assembly", "", "// Sideboard (7)", "2 Bonnie and Clyde", "2 Royce: Don't Call Me Simon"].join("\n"),
+      { id: "t" },
+    );
+    expect(d.name).toBe("Johnny Royce River");
+    expect(d.legends).toHaveLength(3);
+    expect(deckSize(d)).toBe(11);
+    expect(d.sideboard).toEqual({ "bonnie-and-clyde": 2, "royce-don-t-call-me-simon": 2 });
+    expect(d.unresolved).toEqual([]);
+  });
 });

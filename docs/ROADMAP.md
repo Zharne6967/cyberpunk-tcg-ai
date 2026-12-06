@@ -19,6 +19,30 @@ Każdy etap to osobna sesja pracy, zakończona działającą wersją i paczką Z
 > Kolejność 4–5 wynika z uwag po pierwszej partii (2026-11-08): najpierw stół ma wyglądać i działać jak prawdziwa
 > karcianka, potem własne talie. Uczenie się bota przesunięte na etap 6.
 
+## Meta z raportów cyberpunk-tcg-sim.online + wtyczka 0.1.7 (2026-12-06)
+Symulator publikuje własne raporty mety (https://cyberpunk-tcg-sim.online/meta): tygodniowy przegląd wszystkich
+gier online Standard (np. tydzień 48: 66 347 gier, top 10 trio z udziałem, ważonym win rate i najczęstszą listą),
+raport sezonu Ranked (top 10 list + matchupy trio na trio z liczbą gier) i top 8 turniejów. Listy są w linkach do
+deck buildera (`/deck-builder/?deck=cb-<slug>:n,…`), więc czytamy je bez zgadywania. Regulamin strony zabrania
+przeciążania serwisu i automatyzacji do manipulowania meczami/rankingiem — nie czytania raportów; robots.txt:
+`Allow: /`, `Content-Signal: search=yes, ai-train=no` (nie trenujemy na nich modeli, to dane do wyszukiwania list).
+- `packages/ai/src/external/sim-meta.ts`: `parseReport`, `reportPaths`, `buildSimMeta` (waga listy = udział z
+  najnowszego tygodnia, starszy tydzień ×0.5, sezon 0.6, turniej 0.3), `fetchSimMeta` (indeks + 2 tygodnie + do 4
+  innych raportów, pauza 0.8 s), `guessDeckFromMeta` (lista, która najlepiej tłumaczy pokazane Legendy i karty +
+  udział), `fitToSeen` (lista zmuszona do zawierania tego, co pokazano). Testy na zapisanych stronach (`fixtures/sim-meta-*.html`).
+- `pnpm sim-meta` → `data/meta/sim-meta.json` (kopia startowa dla wtyczki); wtyczka sama czyta raporty raz dziennie.
+- `pnpm rate --deck lista.txt --top 12 --games 16`: talia vs najczęstsze listy z raportów, boty Strong, oba miejsca,
+  wynik per matchup i ważony udziałem.
+- Konwerter wtyczki (`ctcg-sim.ts`): gdy strona nie pokazuje list — Twoja lista z wtyczki, inaczej zgadnięta z mety;
+  lista rywala zgadnięta z mety (notatka w okienku). Parser list (`packages/core/src/deck.ts`) czyta nagłówki w
+  komentarzach (`// Units (17)`, `// Sideboard (7)` — wcześniej sideboard wpadał do talii głównej).
+- Coach: `coachSearch` + `coachAdviceFrom` (root-parallel, miary uśredniane po wizytach). Wtyczka liczy na kilku
+  rdzeniach przez `chrome.offscreen` (strona bez okna + do 8 Web Workerów), czas myślenia 1.5 / 3 / 8 s.
+  Sprawdzone na stronie testowej w przeglądarce: 8 wątków, 2376 symulacji w 3.2 s przy zajętym procesorze.
+  **W prawdziwym Chrome nie sprawdzone** (panel przeglądarki nie ładuje wtyczek) — pierwsze użycie gracza jest testem.
+- Przyczyna „nie czyta kart” z gry gracza w pokoju prywatnym nieodtworzona (moje karty przeglądarki mają jedną
+  tożsamość gracza); 0.1.7 omija najbardziej prawdopodobną (ukryte listy talii).
+
 ## Etapy 6–8 — self-play, pula meta, Deck Lab (2026-11-09)
 **Mocniejszy bot.** Pomiar (docs/BENCHMARK.md): Hard bije Easy tylko 59%, ISMCTS z 40 symulacjami na ruch bije
 Hard 84% (8–16 symulacji: 62%). Nowy bot symulacyjny `ismcts-sim` („Strong (simulations)”, 40 symulacji, bez limitu

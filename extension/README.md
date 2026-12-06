@@ -36,7 +36,21 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   Regulamin strony zabrania pomocy z zewnątrz w meczach, które się liczą („cheats … to manipulate matches,
   rankings … or tournament results”), a gra z obcymi przeciwnikami ma być uczciwa.
 
-## Okienko (wersja 0.1.6)
+## Przycisk wtyczki (wersja 0.1.7)
+- **Coach** — włącz / wyłącz; **Always show details** — szczegóły zawsze rozwinięte.
+- **Thinking time** — ile Coach myśli nad decyzją: Fast 1,5 s, Normal 3 s, Deep 8 s. Liczy na kilku rdzeniach
+  procesora naraz (do 8; ukryta strona wtyczki z Web Workerami), więc w 3 s robi kilka razy więcej symulacji niż
+  wcześniej w 2,5 s na jednym rdzeniu.
+- **YOUR DECK** — wklej swoją listę (tekst z deck buildera, także z nagłówkami `// Units (17)`, `// Sideboard (7)`)
+  i kliknij **Save deck**. Coach gra nią, gdy strona nie pokazuje Twojej listy; pod spodem widać, co przeczytał
+  („Johnny Royce River: 3 Legends, 41 cards, sideboard 7”) albo nieznane nazwy kart.
+- **WHAT PEOPLE PLAY** — listy z publicznych raportów mety strony (cyberpunk-tcg-sim.online/meta: tygodniowy
+  przegląd wszystkich gier online Standard, sezon Ranked, top 8 turniejów). Wtyczka czyta je sama raz dziennie
+  (kilka stron); gdy strona ukrywa listę rywala, Coach gra przeciw najbardziej prawdopodobnej liście: z Legendami
+  i kartami, które rywal już pokazał, i z największym udziałem w grach. W szczegółach okienka widać, którą listę
+  przyjął („Rival's list is hidden: the likeliest meta list, …”).
+
+## Okienko (wersja 0.1.7)
 - **▶ co zrobić**: przy wyborze na stronie — dokładnie który przycisk kliknąć („Click CALL L1”, „Click TAKE D4 3”,
   „Click MINUS”, „Click KEEP”), pod spodem ten ruch w oficjalnych terminach; w Main Phase — ruch (np. „Play a Card: …”).
 - **dlaczego**: najwyraźniejsza różnica na stole do Twojej następnej tury względem drugiej opcji (np. „+ Rival's Gigs:
@@ -45,7 +59,7 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Klik w okienko (albo w przycisku wtyczki **Always show details**): plan krok po kroku, wszystkie powody, inne
   opcje z szansami i ich przyciskami, liczba symulacji.
 
-## Co umie (wersja 0.1.6)
+## Co umie (wersja 0.1.7)
 - **React Step**: gdy rywal atakuje — blok ([BLOCKER]), Call a Legend, karta Quick albo PASS; Coach odtwarza atak
   rywala w naszym silniku i liczy każdą odpowiedź.
 - **Kto zaczyna** („Go first” / „Go second”) i **ręka startowa** („Keep” / „Mulligan”): każda opcja z szansą na
@@ -59,6 +73,8 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Wybory, których nie da się tak odtworzyć (np. efekt karty rywala), nadal tylko opisuje:
   „Your choice: …” albo „Rival is choosing”.
 - Nie czyta jeszcze efektów „do końca tury” z kart programów — wtedy podpowiedź jest przybliżona.
+- 0.1.7: działa też, gdy strona nie pokazuje list talii (Twoja wklejona lista, lista rywala z raportów mety),
+  liczy na kilku rdzeniach, ustawiany czas myślenia.
 - 0.1.6: odczyt strony odporny na nietypowe dane (zamiast milczeć, pokazuje powód), po instalacji albo
   aktualizacji wtyczka sama startuje w otwartych już kartach gry (bez F5), działa też pod adresem z „www.”.
 - 0.1.2: ocena pozycji z self-play (mocniejsze podpowiedzi). 0.1.3: Coach jest włączony, dopóki go nie wyłączysz

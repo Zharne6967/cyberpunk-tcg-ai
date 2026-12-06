@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <title>Cyberpunk TCG Coach</title>
     <style>
-      body { margin: 0; width: 240px; background: #0b0d12; color: #ececf2; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
+      body { margin: 0; width: 300px; background: #0b0d12; color: #ececf2; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
       .wrap { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
       h1 { margin: 0; font-size: 13px; letter-spacing: .12em; color: #3dff9a; }
       label { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-weight: 600; }
@@ -13,6 +13,12 @@
       .state { color: #ececf2; }
       button { background: #15171e; color: #ececf2; border: 1px solid #333744; border-radius: 4px; padding: 4px 8px; font: inherit; font-size: 12px; cursor: pointer; align-self: flex-start; }
       h1 span { color: #8a8a9c; font-weight: 400; letter-spacing: 0; }
+      textarea { width: 100%; box-sizing: border-box; height: 110px; background: #15171e; color: #ececf2; border: 1px solid #333744; border-radius: 4px; padding: 6px; font: 11px/1.35 Consolas, monospace; resize: vertical; }
+      select { background: #15171e; color: #ececf2; border: 1px solid #333744; border-radius: 4px; padding: 2px 4px; font: inherit; font-size: 12px; }
+      .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .bad { color: #ff8aa8; }
+      .ok { color: #3dff9a; }
+      h2 { margin: 4px 0 0; font-size: 11px; letter-spacing: .1em; color: #8a8a9c; font-weight: 700; }
     </style>
   </head>
   <body>
@@ -22,7 +28,22 @@
       <label>Always show details <input id="details" type="checkbox" /></label>
       <p class="state" id="status">This page: …</p>
       <p class="state" id="engine">Coach engine: …</p>
+      <div class="row"><span>Thinking time</span>
+        <select id="think">
+          <option value="fast">Fast (1.5 s)</option>
+          <option value="normal">Normal (3 s)</option>
+          <option value="deep">Deep (8 s)</option>
+        </select>
+      </div>
       <button id="reset">Reset box position</button>
+      <h2>YOUR DECK</h2>
+      <p>Paste your list (deck builder text). The coach plays with it when the site does not show your list.</p>
+      <textarea id="deck" spellcheck="false" placeholder="1 Johnny Silverhand: Rocking Renegade&#10;…&#10;3 Mantis Blades"></textarea>
+      <div class="row"><button id="saveDeck">Save deck</button><button id="clearDeck">Clear</button></div>
+      <p class="state" id="deckStatus"></p>
+      <h2>WHAT PEOPLE PLAY</h2>
+      <p class="state" id="meta">…</p>
+      <button id="refreshMeta">Read the meta reports now</button>
       <p>Best move from what you know, on cyberpunk-tcg-sim.online. Off in Quick Play, public lobbies, Ranked and tournaments.</p>
     </div>
     <script src="popup.js"></script>

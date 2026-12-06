@@ -27,3 +27,40 @@ chrome.tabs
     status.textContent = r?.text ? `This page: ${r.text}${r.mode ? ` (${r.mode})` : ""}` : "This page: no answer";
   })
   .catch(() => (status.textContent = "This page: open cyberpunk-tcg-sim.online (after installing or updating the coach, reload the page with F5)"));
+
+// Thinking time.
+const think = document.getElementById("think") as HTMLSelectElement;
+chrome.storage.local.get({ think: "normal" }).then((v: { think: string }) => (think.value = v.think));
+think.addEventListener("change", () => chrome.storage.local.set({ think: think.value }));
+
+// Your deck: read by the background script (it has the card list).
+const deck = document.getElementById("deck") as HTMLTextAreaElement;
+const deckStatus = document.getElementById("deckStatus") as HTMLParagraphElement;
+const showDeck = (r: { summary?: string; problems?: string[]; ok?: boolean } | undefined) => {
+  deckStatus.className = r?.ok ? "state ok" : "state bad";
+  deckStatus.textContent = r ? [r.summary, ...(r.problems ?? []).slice(0, 4)].filter(Boolean).join(" · ") : "";
+};
+chrome.storage.local.get({ deckText: "" }).then((v: { deckText: string }) => {
+  deck.value = v.deckText;
+  if (v.deckText) chrome.runtime.sendMessage({ type: "setDeck", text: v.deckText }).then(showDeck);
+  else deckStatus.textContent = "No deck pasted";
+});
+document.getElementById("saveDeck")!.addEventListener("click", () => chrome.runtime.sendMessage({ type: "setDeck", text: deck.value }).then(showDeck));
+document.getElementById("clearDeck")!.addEventListener("click", () => {
+  deck.value = "";
+  chrome.runtime.sendMessage({ type: "setDeck", text: "" }).then(showDeck);
+});
+
+// What people play: the site's meta reports the coach uses for hidden lists.
+const metaLine = document.getElementById("meta") as HTMLParagraphElement;
+const showMeta = () =>
+  chrome.runtime.sendMessage({ type: "metaInfo" }).then((r: { decks: number; fetched: string; weekly: string | null } | undefined) => {
+    if (!r) return;
+    const when = new Date(r.fetched).toLocaleDateString();
+    metaLine.textContent = `${r.decks} decklists from the site's meta reports${r.weekly ? ` (${r.weekly.replace(/^Cyberpunk TCG Meta This Week: /, "")})` : ""}, read ${when}. Refreshed by itself once a day.`;
+  });
+showMeta();
+document.getElementById("refreshMeta")!.addEventListener("click", () => {
+  metaLine.textContent = "Reading…";
+  chrome.runtime.sendMessage({ type: "refreshMeta" }).then(showMeta);
+});

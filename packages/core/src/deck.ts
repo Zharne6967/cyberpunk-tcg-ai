@@ -32,7 +32,7 @@ export interface ParsedDeckText {
 
 const COUNT_LINE = /^\s*(\d+)\s*[xX×]?\s+(.+?)\s*$/;
 const TRAILING_COUNT_LINE = /^\s*(.+?)\s+[xX×]\s*(\d+)\s*$/;
-const SECTION = /^\s*(legends?|main\s*deck|main|deck|sideboard|side\s*deck)\s*(\(\d+\))?\s*:?\s*$/i;
+const SECTION = /^\s*(legends?|main\s*deck|main|deck|units?|gears?|programs?|sideboard|side\s*deck)\s*(\(\d+\))?\s*:?\s*$/i;
 
 /**
  * Parse a plain-text deck list as shared on deck sites, e.g.
@@ -48,8 +48,14 @@ export function parseDeckText(text: string): ParsedDeckText {
   let section: "legends" | "main" | "side" | undefined;
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.replace(/^[-*•]\s*/, "").trim();
-    if (!line || line.startsWith("#") || line.startsWith("//")) continue;
-    const sec = SECTION.exec(line);
+    if (!line) continue;
+    // Comments and titles ("# Deck name", "// Sideboard (7)"): only a section header in them counts.
+    const comment = /^(#+|\/\/)\s*/.exec(line);
+    const sec = SECTION.exec(comment ? line.slice(comment[0].length) : line);
+    if (comment && !sec) {
+      if (comment[1] !== "//" && !out.name && !out.legends.length && !Object.keys(out.main).length) out.name = line.slice(comment[0].length).trim();
+      continue;
+    }
     if (sec) {
       const s = sec[1]!.toLowerCase();
       section = s.startsWith("legend") ? "legends" : s.startsWith("side") ? "side" : "main";

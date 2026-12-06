@@ -20,6 +20,8 @@ const entries = [
   { name: "content", format: "iife" },
   { name: "popup", format: "iife" },
   { name: "background", format: "es" },
+  { name: "offscreen", format: "iife" },
+  { name: "search-worker", format: "iife" },
 ];
 for (const e of entries) {
   await build({
@@ -32,11 +34,12 @@ for (const e of entries) {
       minify: true,
       target: "chrome111",
       chunkSizeWarningLimit: 3000,
-      lib: { entry: join(here, "src", `${e.name}.ts`), formats: [e.format], name: `cpai_${e.name}`, fileName: () => `${e.name}.js` },
+      lib: { entry: join(here, "src", `${e.name}.ts`), formats: [e.format], name: `cpai_${e.name.replace(/-/g, "_")}`, fileName: () => `${e.name}.js` },
       rollupOptions: { output: { inlineDynamicImports: true } },
     },
   });
 }
 copyFileSync(join(here, "manifest.json"), join(dist, "manifest.json"));
 copyFileSync(join(here, "popup.html"), join(dist, "popup.html"));
+copyFileSync(join(here, "offscreen.html"), join(dist, "offscreen.html"));
 console.log(`extension built: ${dist}`);

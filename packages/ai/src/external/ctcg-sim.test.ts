@@ -4,7 +4,7 @@ import { buildPlayerPrompt, filterMatchView } from "@tcg/cyberpunk-engine";
 import { getCatalog } from "@cpai/core";
 import { legalActions } from "../ismcts/actions.ts";
 import { coachAdvice } from "../coach.ts";
-import { convertSimSnapshot, simCoachAllowed, simDecision, siteButton, type SimPending, type SimSnapshot } from "./ctcg-sim.ts";
+import { convertSimSnapshot, seenOf, simCoachAllowed, simDecision, siteButton, type SimPending, type SimSnapshot } from "./ctcg-sim.ts";
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8")) as SimSnapshot;
 
@@ -250,6 +250,27 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
 
   it("explains when it cannot help", () => {
     expect(convertSimSnapshot({ ...snap, game: { ...snap.game, activePlayerId: "player2" } })).toEqual({ ok: false, reason: "Rival's turn" });
-    expect(convertSimSnapshot({ ...snap, room: { ...snap.room, deckSelections: {} } })).toEqual({ ok: false, reason: "Deck lists are not visible in this game" });
+  });
+
+  it("plays on when the site hides the deck lists: your pasted list, the likeliest meta list for the rival", () => {
+    const me = snap.self!.playerId!;
+    const rival = Object.keys(snap.players!).find((p) => p !== me)!;
+    const mine = snap.room!.deckSelections![me]!;
+    // Rival's list hidden: guessed from the meta reports, holding every card of the rival on the table.
+    const hidden = convertSimSnapshot({ ...snap, room: { ...snap.room, deckSelections: { [me]: mine } } });
+    if (!hidden.ok) throw new Error(hidden.reason);
+    expect(hidden.notes?.join(" ")).toMatch(/Rival's list is hidden/);
+    const seen = seenOf(snap.players![rival]);
+    const rivalDefs = Object.values(hidden.state.G.cardIndex)
+      .filter((c) => (c.ownerId as string) === "p2")
+      .map((c) => getCatalog().engineCatalog.get(c.definitionId)!.slug);
+    for (const slug of [...seen.legends, ...Object.keys(seen.cards)]) expect(rivalDefs).toContain(slug);
+    // Both hidden, your list pasted in the extension: yours is used (and holds your hand).
+    const pasted = { id: "x", name: "x", legends: mine.deckLegendIds!.map((l) => l.replace(/_/g, "-")), main: Object.fromEntries(Object.entries(mine.deckCardQuantities!).map(([k, n]) => [k.replace(/_/g, "-"), n])) };
+    const both = convertSimSnapshot({ ...snap, room: { ...snap.room, deckSelections: {} } }, "x", [], undefined, { mine: pasted });
+    if (!both.ok) throw new Error(both.reason);
+    expect(both.notes?.join(" ")).toMatch(/the one you pasted/);
+    const hand = (filterMatchView(both.state, both.viewer).players.p1!.zones.hand as { cardName: string }[]).map((c) => c.cardName).sort();
+    expect(hand).toEqual(snap.players![me]!.hand!.map((c) => c.name!.split(":")[0]).sort());
   });
 });

@@ -53,7 +53,7 @@ let appFound: boolean | null = null;
 /** Why the game could not be read (an error inside the page script), and the page's address. */
 let readError: string | null = null;
 let pagePath = location.pathname;
-let view: { kind: "hidden" } | { kind: "paused" | "waiting" | "thinking" | "note"; text: string } | { kind: "advice"; advice: Advice } = { kind: "hidden" };
+let view: { kind: "hidden" } | { kind: "paused" | "waiting" | "thinking" | "note"; text: string } | { kind: "advice"; advice: Advice; notes: string[]; cores: number } = { kind: "hidden" };
 
 // A copy left from an older version of the extension (before it was updated) goes away.
 document.querySelectorAll("[data-cpai-coach]").forEach((old) => old.remove());
@@ -116,7 +116,7 @@ function render() {
           const b = buttonFor(m);
           return `<div class="row"><span>${esc(b ? `${b} · ${m.label}` : m.label)}</span><b>${pct(m.winRate)}</b></div>`;
         })
-        .join("")}${a.iterations ? `<div class="sub">${a.iterations} simulations from what you can see</div>` : ""}</div>`;
+        .join("")}${a.iterations ? `<div class="sub">${a.iterations} simulations from what you can see${view.cores > 1 ? ` (${view.cores} cores)` : ""}</div>` : ""}${view.notes.map((x) => `<div class="sub">${esc(x)}</div>`).join("")}</div>`;
     }
   } else {
     line = `<div class="line muted">${esc(view.text)}</div>`;
@@ -164,7 +164,7 @@ async function ask(key: string, snap: SimSnapshot) {
     return;
   }
   running = true;
-  let r: { ok?: boolean; advice?: Advice; reason?: string } | undefined;
+  let r: { ok?: boolean; advice?: Advice; reason?: string; notes?: string[]; cores?: number } | undefined;
   const previous = simDecision(snap).kind === "choice" ? history : [];
   try {
     r = await chrome.runtime.sendMessage({ type: "advise", snapshot: snap, previous });
@@ -174,7 +174,7 @@ async function ask(key: string, snap: SimSnapshot) {
   running = false;
   if (key === wanted) {
     shown = key;
-    view = r?.ok && r.advice ? { kind: "advice", advice: r.advice } : { kind: "note", text: r?.reason ?? "No advice" };
+    view = r?.ok && r.advice ? { kind: "advice", advice: r.advice, notes: r.notes ?? [], cores: r.cores ?? 1 } : { kind: "note", text: r?.reason ?? "No advice" };
     render();
   }
   const next = queued;

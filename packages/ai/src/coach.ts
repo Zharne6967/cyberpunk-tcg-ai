@@ -3,7 +3,7 @@ import { getCatalog } from "@cpai/core";
 import { coachKey, type CoachAdvice, type CoachMove, type MatchView } from "@cpai/core/protocol";
 import { actorOf, applyAction, legalActions, type Action } from "./ismcts/actions.ts";
 import { determinize, informationSet } from "./ismcts/determinize.ts";
-import { ismctsSearch, rankStats } from "./ismcts/search.ts";
+import { ismctsSearch, rankStats, type RootStat, type SearchResult } from "./ismcts/search.ts";
 import { ensureRegistry } from "./decide.ts";
 import { buildNameIndex, labelAction } from "./labels.ts";
 
@@ -155,34 +155,68 @@ export interface CoachOptions {
   only?: string[];
 }
 
-/** Search the player's world: the 3 best moves with estimated win chances, and the rest of the turn's plan. */
-export function coachAdvice(cw: CoachWorld, opts: CoachOptions): CoachAdvice {
+/** One search of the player's world (several can run at once on different seeds and be merged: coachAdviceFrom). */
+export function coachSearch(cw: CoachWorld, opts: CoachOptions): SearchResult {
   ensureRegistry();
-  const viewer = cw.viewer as PlayerId;
-  const world = cw.world;
-  const t0 = performance.now();
-  const move = (a: Action, visits: number, winRate: number | null): CoachMove => {
-    const l = describe(world, viewer, a);
-    return { key: coachKey(a.move, a.args), move: a.move, ...(a.args ? { args: a.args } : {}), label: l.label, cardId: l.cardId, targetId: l.targetId, visits, winRate };
-  };
+  const setup = cw.world.G.gamePhase === "setup";
   // Opening hand and first player: every playout plays both players' first two turns (the next turn alone
   // says little about a hand) and only the root options are compared (no deeper tree: more samples each).
-  const setup = world.G.gamePhase === "setup";
-  const result = ismctsSearch(
-    world,
-    viewer,
+  return ismctsSearch(
+    cw.world,
+    cw.viewer as PlayerId,
     { iterations: opts.iterations, timeMs: opts.timeMs, ...(setup ? { maxDepth: 1, playout: { turns: 2, maxSteps: 400 } } : {}) },
     opts.seed,
     cw.remembered,
     tableMeasures(cw.viewer),
   );
+}
+
+/** Root statistics of several searches added up; the measures are averaged by visits. */
+function mergeRoot(results: SearchResult[]): RootStat[] {
+  const byKey = new Map<string, RootStat>();
+  for (const r of results)
+    for (const st of r.stats) {
+      const cur = byKey.get(st.key);
+      if (!cur) {
+        byKey.set(st.key, { ...st, ...(st.measures ? { measures: [...st.measures] } : {}) });
+        continue;
+      }
+      if (st.measures && st.visits) {
+        const m = cur.measures;
+        cur.measures = m && cur.visits ? m.map((x, i) => (x * cur.visits + (st.measures![i] ?? 0) * st.visits) / (cur.visits + st.visits)) : [...st.measures];
+      }
+      cur.visits += st.visits;
+      cur.value += st.value;
+    }
+  return [...byKey.values()];
+}
+
+/** Search the player's world: the 3 best moves with estimated win chances, and the rest of the turn's plan. */
+export function coachAdvice(cw: CoachWorld, opts: CoachOptions): CoachAdvice {
+  const t0 = performance.now();
+  const advice = coachAdviceFrom(cw, opts, [coachSearch(cw, opts)]);
+  return { ...advice, ms: performance.now() - t0 };
+}
+
+/** The advice from one or more searches of the same world (root-parallel: their statistics added up). */
+export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: SearchResult[]): CoachAdvice {
+  ensureRegistry();
+  const viewer = cw.viewer as PlayerId;
+  const world = cw.world;
+  const t0 = performance.now();
+  const stats = mergeRoot(results);
+  const trivial = results.every((r) => r.trivial);
+  const move = (a: Action, visits: number, winRate: number | null): CoachMove => {
+    const l = describe(world, viewer, a);
+    return { key: coachKey(a.move, a.args), move: a.move, ...(a.args ? { args: a.args } : {}), label: l.label, cardId: l.cardId, targetId: l.targetId, visits, winRate };
+  };
   // Copies of the same card are separate commands with the same label: show each move once.
   const moves: CoachMove[] = [];
   const measures: (number[] | undefined)[] = [];
   const allowed = opts.only?.length ? new Set(opts.only) : null;
-  const ranked = rankStats(result.stats).filter((r) => !allowed || allowed.has(coachKey(r.action.move, r.action.args)));
+  const ranked = rankStats(stats).filter((r) => !allowed || allowed.has(coachKey(r.action.move, r.action.args)));
   for (const r of ranked) {
-    const m = move(r.action, r.visits, result.trivial ? null : r.visits ? r.value / r.visits : null);
+    const m = move(r.action, r.visits, trivial ? null : r.visits ? r.value / r.visits : null);
     if (moves.some((x) => x.label === m.label)) continue;
     moves.push(m);
     measures.push(r.measures);
@@ -190,12 +224,15 @@ export function coachAdvice(cw: CoachWorld, opts: CoachOptions): CoachAdvice {
   }
   // Why: compared with the next option, if both were simulated enough to say something.
   const enough = (i: number) => (moves[i]?.visits ?? 0) >= 20;
-  const why = !result.trivial && enough(0) && enough(1) ? explain(measures[0], measures[1]) : [];
+  const why = !trivial && enough(0) && enough(1) ? explain(measures[0], measures[1]) : [];
 
   // The rest of this turn as the search expects it: the player's own consecutive steps of the most
   // visited line, replayed in this world (a step that does not apply here ends the plan).
   const plan: string[] = [];
-  const line = result.line ?? [];
+  // The line of the search that spent the most on the chosen move.
+  const bestKey = moves[0]?.key;
+  const lineOf = (r: SearchResult) => (r.line?.length && bestKey && coachKey(r.line[0]!.action.move, r.line[0]!.action.args) === bestKey ? r.line[0]!.visits : -1);
+  const line = [...results].sort((a, b) => lineOf(b) - lineOf(a))[0]?.line ?? [];
   const rng = new SeededRNG(`${opts.seed}:plan`);
   const rand = () => rng.next();
   if (line.length && moves[0] && coachKey(line[0]!.action.move, line[0]!.action.args) === moves[0].key) {
@@ -210,5 +247,6 @@ export function coachAdvice(cw: CoachWorld, opts: CoachOptions): CoachAdvice {
       s = applyAction(s, viewer, step.action);
     }
   }
-  return { stateID: cw.stateID, moves, plan, why, whyVs: why.length ? moves[1]!.label : null, iterations: result.iterations, ms: performance.now() - t0 };
+  const iterations = results.reduce((n, r) => n + r.iterations, 0);
+  return { stateID: cw.stateID, moves, plan, why, whyVs: why.length ? moves[1]!.label : null, iterations, ms: performance.now() - t0 };
 }

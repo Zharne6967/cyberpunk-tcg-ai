@@ -1,13 +1,22 @@
 /**
  * The coach itself, on your computer (extension service worker): rebuilds the game from the site's
- * snapshot in our rules engine and runs the same fair search as the app's Coach. Nothing is sent anywhere.
+ * snapshot in our rules engine and runs the same fair search as the app's Coach — on several processor
+ * cores when it can (offscreen page with Web Workers), on one otherwise. Nothing about your games is sent
+ * anywhere. What people play comes from the site's public meta reports, read at most once a day.
  */
-import { coachAdvice } from "../../packages/ai/src/coach.ts";
+import { checkDeckLegality, deckFromText, deckSize, type Deck } from "../../packages/core/src/index.ts";
+import { coachAdvice, type CoachOptions, type CoachWorld } from "../../packages/ai/src/coach.ts";
 import { convertSimSnapshot } from "../../packages/ai/src/external/ctcg-sim.ts";
+import { fetchSimMeta, type SimMeta } from "../../packages/ai/src/external/sim-meta.ts";
+import bundledMeta from "../../data/meta/sim-meta.json" with { type: "json" };
 
 declare const chrome: any;
 
 const SITE = ["https://cyberpunk-tcg-sim.online/*", "https://*.cyberpunk-tcg-sim.online/*"];
+const DAY = 24 * 60 * 60 * 1000;
+/** Thinking time per decision (setting in the extension button). */
+const THINK = { fast: 1500, normal: 3000, deep: 8000 } as const;
+type Think = keyof typeof THINK;
 
 chrome.runtime.onInstalled.addListener(async (details: { reason?: string }) => {
   chrome.storage.local.get({ enabled: null }).then((v: { enabled: boolean | null }) => {
@@ -27,23 +36,131 @@ chrome.runtime.onInstalled.addListener(async (details: { reason?: string }) => {
   }
 });
 
-let n = 0;
-chrome.runtime.onMessage.addListener((msg: { type?: string; snapshot?: unknown; previous?: unknown[] }, _sender: unknown, sendResponse: (r: unknown) => void) => {
-  if (msg?.type === "ping") {
-    sendResponse({ ok: true, version: chrome.runtime.getManifest().version });
-    return;
-  }
-  if (msg?.type !== "advise") return;
-  try {
-    const r = convertSimSnapshot(msg.snapshot as never, "ext", (msg.previous ?? []) as never);
-    if (!r.ok) {
-      sendResponse({ ok: false, reason: r.reason });
-      return;
+// ---- what people play: the site's meta reports (a stored copy newer than the bundled one wins)
+
+const bundled = bundledMeta as unknown as SimMeta;
+let refreshing: Promise<void> | null = null;
+
+async function storedMeta(): Promise<SimMeta> {
+  const { simMeta } = (await chrome.storage.local.get({ simMeta: null })) as { simMeta: SimMeta | null };
+  return simMeta && Date.parse(simMeta.fetched) > Date.parse(bundled.fetched) ? simMeta : bundled;
+}
+
+/** Read the reports again when the copy is a day old (in the background; the coach goes on meanwhile). */
+async function refreshMeta(force = false): Promise<void> {
+  const meta = await storedMeta();
+  const { metaTriedAt } = (await chrome.storage.local.get({ metaTriedAt: 0 })) as { metaTriedAt: number };
+  if (!force && (Date.now() - Date.parse(meta.fetched) < DAY || Date.now() - metaTriedAt < 6 * 60 * 60 * 1000)) return;
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    await chrome.storage.local.set({ metaTriedAt: Date.now() });
+    try {
+      const fresh = await fetchSimMeta(async (url) => {
+        const r = await fetch(url, { credentials: "omit" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.text();
+      });
+      await chrome.storage.local.set({ simMeta: fresh });
+    } catch (err) {
+      console.warn("[coach] meta reports not read", err);
+    } finally {
+      refreshing = null;
     }
-    const advice = coachAdvice({ stateID: 0, viewer: r.viewer as string, world: r.state, remembered: [] }, { iterations: 1000, timeMs: 2500, seed: `ext-${++n}`, only: r.only });
-    sendResponse({ ok: true, advice });
-  } catch (err) {
-    sendResponse({ ok: false, reason: "The coach could not read this position" });
-    console.error("[coach]", err);
+  })();
+  return refreshing;
+}
+
+// ---- your deck (pasted in the extension button)
+
+function readDeck(text: string): { deck: Deck | null; summary: string; problems: string[] } {
+  if (!text.trim()) return { deck: null, summary: "No deck pasted", problems: [] };
+  const d = deckFromText(text, { id: "pasted", name: "Your deck" });
+  const problems = [
+    ...d.unresolved.map((u) => `Unknown card: ${u.name}`),
+    ...checkDeckLegality(d)
+      .filter((p) => p.severity === "error")
+      .map((p) => p.message),
+  ];
+  const { unresolved: _u, ...deck } = d;
+  const ok = deck.legends.length === 3 && deckSize(deck) >= 40;
+  const side = Object.values(deck.sideboard ?? {}).reduce((s, n) => s + n, 0);
+  return {
+    deck: ok ? deck : null,
+    summary: `${deck.name || "Your deck"}: ${deck.legends.length} Legends, ${deckSize(deck)} cards${side ? `, sideboard ${side}` : ""}`,
+    problems,
+  };
+}
+
+// ---- the search: several cores through the offscreen page, one core as the fallback
+
+let offscreenReady: Promise<boolean> | null = null;
+function ensureOffscreen(): Promise<boolean> {
+  offscreenReady ??= (async () => {
+    try {
+      if (!chrome.offscreen) return false;
+      if (await chrome.offscreen.hasDocument?.()) return true;
+      await chrome.offscreen.createDocument({ url: "offscreen.html", reasons: ["WORKERS"], justification: "Run the coach's search on several processor cores" });
+      return true;
+    } catch (err) {
+      console.warn("[coach] no offscreen page, searching on one core", err);
+      return false;
+    }
+  })();
+  return offscreenReady;
+}
+
+async function search(cw: CoachWorld, opts: CoachOptions): Promise<{ advice: ReturnType<typeof coachAdvice>; cores: number }> {
+  if (await ensureOffscreen()) {
+    try {
+      const r = (await chrome.runtime.sendMessage({ type: "offscreen-search", cw, opts })) as { ok?: boolean; advice?: ReturnType<typeof coachAdvice>; cores?: number } | undefined;
+      if (r?.ok && r.advice) return { advice: r.advice, cores: r.cores ?? 1 };
+    } catch (err) {
+      console.warn("[coach] offscreen search failed", err);
+      offscreenReady = null;
+    }
+  }
+  return { advice: coachAdvice(cw, { ...opts, iterations: Math.max(opts.iterations, 1000) }), cores: 1 };
+}
+
+let n = 0;
+async function advise(msg: { snapshot?: unknown; previous?: unknown[] }) {
+  const { myDeck, think } = (await chrome.storage.local.get({ myDeck: null, think: "normal" })) as { myDeck: Deck | null; think: Think };
+  const meta = await storedMeta();
+  void refreshMeta();
+  const r = convertSimSnapshot(msg.snapshot as never, "ext", (msg.previous ?? []) as never, undefined, { mine: myDeck, meta });
+  if (!r.ok) return { ok: false, reason: r.reason };
+  const timeMs = THINK[think] ?? THINK.normal;
+  const cw: CoachWorld = { stateID: 0, viewer: r.viewer as string, world: r.state, remembered: [] };
+  const { advice, cores } = await search(cw, { iterations: 50_000, timeMs, seed: `ext-${++n}`, ...(r.only ? { only: r.only } : {}) });
+  return { ok: true, advice, notes: r.notes ?? [], cores };
+}
+
+chrome.runtime.onMessage.addListener((msg: { type?: string; snapshot?: unknown; previous?: unknown[]; text?: string }, _sender: unknown, sendResponse: (r: unknown) => void) => {
+  switch (msg?.type) {
+    case "ping":
+      sendResponse({ ok: true, version: chrome.runtime.getManifest().version });
+      return;
+    case "advise":
+      advise(msg)
+        .then(sendResponse)
+        .catch((err) => {
+          console.error("[coach]", err);
+          sendResponse({ ok: false, reason: "The coach could not read this position" });
+        });
+      return true;
+    case "setDeck": {
+      const r = readDeck(msg.text ?? "");
+      chrome.storage.local.set({ deckText: msg.text ?? "", myDeck: r.deck }).then(() => sendResponse({ summary: r.summary, problems: r.problems, ok: !!r.deck }));
+      return true;
+    }
+    case "metaInfo":
+      storedMeta().then((m) => {
+        const weekly = m.reports.find((x) => x.kind === "weekly");
+        sendResponse({ decks: m.decks.length, fetched: m.fetched, weekly: weekly?.title ?? null });
+      });
+      return true;
+    case "refreshMeta":
+      refreshMeta(true).then(() => sendResponse({ ok: true }));
+      return true;
   }
 });
