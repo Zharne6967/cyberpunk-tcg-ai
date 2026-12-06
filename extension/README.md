@@ -73,6 +73,8 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Wybory, których nie da się tak odtworzyć (np. efekt karty rywala), nadal tylko opisuje:
   „Your choice: …” albo „Rival is choosing”.
 - Nie czyta jeszcze efektów „do końca tury” z kart programów — wtedy podpowiedź jest przybliżona.
+- 0.1.11: Gear na Legendzie w strefie Legend tylko, gdy jego tekst coś tam daje (Radioport, Zetatech Faceplate) —
+  także na Legendzie z Go Solo (np. „Mantis Blades → Royce” w 1. turze już się nie pojawi).
 - 0.1.11: **podświetlanie na planszy** — zielona ramka na karcie, którą masz zagrać / sprzedać / którą atakujesz,
   pomarańczowa na celu (cel ataku, Unit pod Gear), ramka na kości Giga do rzucenia / ukradzenia; **„Pay: …”** pod
   ruchem — ile Eddies i które Legendy wydać (tak jak liczył Coach: najpierw Eddies, Legenda z {Spend} na końcu);

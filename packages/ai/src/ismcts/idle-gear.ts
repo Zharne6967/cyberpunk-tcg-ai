@@ -5,7 +5,7 @@ import { applyAction, legalActions, type Action } from "./actions.ts";
 /**
  * Gear that does nothing: put on a Legend that stays in the Legend area. Such a Legend never fights,
  * blocks or attacks, so a Gear's power and keywords (e.g. Mandibular Upgrade's Blocker) are wasted —
- * unless the Legend can Go Solo (it may fight later) or the Gear's text is about Legends (e.g. Arasaka
+ * unless the Gear's text is about Legends (e.g. Arasaka
  * Emergency Radioport: "When this Unit or Legend is spent…"). The engine allows the move (the rules
  * do); the bots' fast playout policy liked it, and so did the position score (fixed in evaluation.ts).
  */
@@ -16,10 +16,14 @@ const defOf = (s: MatchState, id: string): Def | undefined => {
   return c ? (getCatalog().engineCatalog.get(c.definitionId) as unknown as Def | undefined) : undefined;
 };
 
-/** A Legend in the Legend area that cannot become a Unit. */
+/**
+ * A Legend in the Legend area. One with Go Solo might fight with the Gear one day, but only after paying its
+ * Go Solo cost: tips like "Mantis Blades → Royce" on turn 1 tie up a card and an Eddie for that, so they count
+ * as idle too (the player asked for no Gear on Legends unless it does something there).
+ */
 export function isIdleLegendHost(s: MatchState, id: string): boolean {
   const c = s.G.cardIndex[id];
-  return !!c && c.zone === "legendArea" && !(defOf(s, id)?.keywords ?? []).includes("goSolo");
+  return !!c && c.zone === "legendArea";
 }
 
 /** Does this Gear do anything on a Legend (beyond the equip reminder)? */

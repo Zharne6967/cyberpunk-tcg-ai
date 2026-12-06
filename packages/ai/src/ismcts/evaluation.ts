@@ -49,13 +49,13 @@ function materialValue(card: ViewCard): number {
  * Gear on a Legend that stays in the Legend area never fights, blocks or attacks, yet the engine's
  * material counts it like Gear on a Unit (its cost, power and Blocker) and raises the Legend too — so
  * searches liked dumping Gear on Legends (e.g. Mandibular Upgrade on River Ward). That material is
- * taken out again, unless the Legend can Go Solo (then it may fight with the Gear later).
+ * taken out again (also on a Legend with Go Solo: it fights only after paying that cost).
  */
 function idleGearMaterial(view: FilteredMatchView, pid: string): number {
   const p = view.players[pid];
   const field = Array.isArray(p?.zones.field) ? (p!.zones.field as ViewCard[]) : [];
   const legends = Array.isArray(p?.zones.legendArea) ? (p!.zones.legendArea as ViewCard[]) : [];
-  const idleHosts = new Map(legends.filter((l) => !l.faceDown && !l.keywords.includes("goSolo")).map((l) => [l.instanceId as string, l]));
+  const idleHosts = new Map(legends.filter((l) => !l.faceDown).map((l) => [l.instanceId as string, l]));
   let total = 0;
   for (const g of field) {
     if (!g.attachedToId || !idleHosts.has(g.attachedToId)) continue;

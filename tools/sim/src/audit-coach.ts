@@ -3,7 +3,7 @@
  * at decisions of both players the coach is asked the way the extension asks it (the player's own
  * information only) and its best move is checked:
  *
- *   idleGear      Gear put on a Legend that stays in the Legend area (no Go Solo) and gives it nothing
+ *   idleGear      Gear put on a Legend in the Legend area that gives it nothing there
  *   redundant     Gear whose keyword (e.g. Blocker) the Unit already has, and no power
  *   noEffect      a Program or an ability after which nothing on the table changed
  *   losingAttack  an attack on a Unit in which yours is defeated and nothing is gained
@@ -95,7 +95,7 @@ function checks(state: MatchState, me: PlayerId, best: Action): { check: Check; 
       const hdef = defOf(state, host);
       const text = (pdef.rulesText ?? "").replace(/\(Equip to[^)]*\)/i, "");
       if (h.zone === "legendArea" && !(hdef?.keywords ?? []).includes("goSolo") && !/legend/i.test(text))
-        out.push({ check: "idleGear", detail: `${pdef.name} on ${hdef?.name} (Legend area, no Go Solo)` });
+        out.push({ check: "idleGear", detail: `${pdef.name} on ${hdef?.name} (Legend area)` });
       const gk = pdef.keywords ?? [];
       const has = new Set([...(hdef?.keywords ?? []), ...state.G.activeEffects.filter((e) => (e.targetCardId as string) === host && e.rule).map((e) => e.rule as string)]);
       if (h.zone === "field" && gk.length && gk.every((k) => has.has(k)) && !(pdef.power ?? 0))
