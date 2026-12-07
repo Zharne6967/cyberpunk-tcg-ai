@@ -243,6 +243,8 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
     // Your React Step to the rival's attack, as the site shows it (your answer may open a choice: a Blocker's
     // effect, a called Legend's, a Quick card's).
     let lastDefense: { viewer: string; turn: number; snap: SimSnapshot } | null = null;
+    // The moves since the last Main Phase position (for the dump).
+    const moves: string[] = [];
     for (let step = 0; step < 1500; step++) {
       const s = engine.getState();
       if (s.G.gameEnded) break;
@@ -253,6 +255,7 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
       const active = s.G.turnMetadata.activePlayerId as string;
       if (s.G.gamePhase === "main" && !pc && !s.G.attackState && viewer === active) {
         lastMain = { viewer, snap: toSimSnapshot(s, viewer, decks, firstOwner) };
+        moves.length = 0;
         const other = Object.keys(s.G.players).find((p) => p !== viewer)!;
         lastRival = { viewer: other, snap: toSimSnapshot(s, other, decks, firstOwner) };
       } else if (!pc && s.G.attackState?.step === "react" && viewer !== active) {
@@ -264,7 +267,6 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
       } else if (pc && pc.type !== "gainGig" && (viewer === active ? lastMain?.viewer === viewer : lastRival?.viewer === viewer) && pc.payload?.sourceCardId && s.G.cardIndex[pc.payload.sourceCardId]) {
         const defense = viewer !== active && lastDefense?.viewer === viewer && lastDefense.turn === s.G.turnMetadata.turnNumber ? [lastDefense.snap] : [];
         const befores = viewer === active ? [lastMain!.snap] : [...defense, lastRival!.snap];
-        const before = befores[0]!;
         const tag = viewer === active ? "" : "rival’s turn: ";
         const real = legalActions(s, turn.pid);
         if (real.length > 1) {
@@ -291,7 +293,7 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
           });
           if (!conv.ok) {
             note(`choice not read: ${what}`, `${what}: ${conv.reason}`);
-            if (dump && !dumped[`nr:${what}`]) dumped[`nr:${what}`] = { ...detail(), prev: before };
+            if (dump && !dumped[`nr:${what}`]) dumped[`nr:${what}`] = { ...detail(), prev: befores, now: snap, seed: `ch-${g}-${step}`, moves: [...moves] };
           }
           else {
             const allowed = conv.only ? new Set(conv.only) : null;
@@ -303,12 +305,13 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
             );
             if (m.missing.length || m.extra.length) {
               note(`choice options differ: ${what}`, `${what}: real ${m.missing.slice(0, 3).join(" ")} | read ${m.extra.slice(0, 3).join(" ")}`);
-              if (dump && !dumped[`od:${what}`]) dumped[`od:${what}`] = { ...detail(), read: back.map((a) => sig(conv.state, a)), readPending: conv.state.G.turnMetadata.pendingChoice, prev: before, now: snap, seed: `ch-${g}-${step}` };
+              if (dump && !dumped[`od:${what}`]) dumped[`od:${what}`] = { ...detail(), read: back.map((a) => sig(conv.state, a)), readPending: conv.state.G.turnMetadata.pendingChoice, prev: befores, now: snap, seed: `ch-${g}-${step}`, moves: [...moves] };
             }
           }
         }
       }
       const d = decideBotCommand(s, turn.pid, "greedy", `ch-${g}-${step}`);
+      if (d) moves.push(`${turn.pid}: ${sig(s, d as Action)}`);
       if (!d || !engine.processCommand({ commandID: `c${step}`, move: d.move as never, input: d.args ? { args: d.args } : undefined }, turn.pid).success) break;
     }
   }

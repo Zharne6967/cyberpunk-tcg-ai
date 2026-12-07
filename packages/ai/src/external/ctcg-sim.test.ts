@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildPlayerPrompt, filterMatchView, getEffectivePowerFromCatalog } from "@tcg/cyberpunk-engine";
+import { buildPlayerPrompt, filterMatchView, getEffectivePowerFromCatalog, type MatchState } from "@tcg/cyberpunk-engine";
 import { getCatalog } from "@cpai/core";
 import { legalActions } from "../ismcts/actions.ts";
 import { coachAdvice } from "../coach.ts";
@@ -400,25 +400,33 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
     expect(seenOf(me).cards["arasaka-emergency-radioport"]).toBe(1);
   });
 
-  it("a replayed choice draws the card the site shows drawn, and is the step of the card the site names", () => {
-    type Case = { prev: SimSnapshot[]; now: SimSnapshot; seed: string; real: string[] };
-    const cases = JSON.parse(readFileSync(new URL("./fixtures/replay-choices.json", import.meta.url), "utf8")) as Record<string, Case>;
-    const read = (c: Case) => {
+  // Choices from bot games in our engine, written as the site shows them (tools/sim roundtrip) and replayed from the
+  // positions the extension keeps: each must offer exactly the options the game offered.
+  type ReplayCase = { prev: SimSnapshot[]; now: SimSnapshot; seed: string; real: string[] };
+  const replayCases = JSON.parse(readFileSync(new URL("./fixtures/replay-choices.json", import.meta.url), "utf8")) as Record<string, ReplayCase>;
+  // A move by what it does (card slugs and zones, dice), as the roundtrip writes `real`.
+  const what = (s: MatchState, a: { move: string; args?: unknown }) => {
+    const show = (v: unknown): string => {
+      if (Array.isArray(v)) return `[${v.map(show).sort().join(",")}]`;
+      if (typeof v !== "string") return JSON.stringify(v);
+      const c = s.G.cardIndex[v];
+      if (c) {
+        if (c.zone === "legendArea" && c.meta.faceDown) return `facedown-legend#${(s.G.players[c.ownerId as string]!.zones.legendArea as string[]).indexOf(v)}`;
+        return `${getCatalog().engineCatalog.get(c.definitionId)!.slug}@${c.zone}${c.meta.spent ? "/spent" : ""}`;
+      }
+      const d = s.G.gigDice[v];
+      return d ? `${d.dieType}=${d.faceValue}@${d.location}` : v;
+    };
+    const args = Object.entries((a.args ?? {}) as Record<string, unknown>)
+      .sort(([x], [y]) => x.localeCompare(y))
+      .map(([k, v]) => `${k}:${show(v)}`);
+    return `${a.move}(${args.join(" ")})`;
+  };
+  for (const [name, c] of Object.entries(replayCases)) {
+    it(`replays the choice: ${name}`, () => {
       const r = convertSimSnapshot(c.now, c.seed, c.prev);
       if (!r.ok) throw new Error(r.reason);
-      return r;
-    };
-    // Evelyn Parker: "{Attack} Draw 1. Then … discard 1": the drawn card is the Peace Offering in your hand now,
-    // although the guessed list has no copy left.
-    const ev = read(cases.evelyn!);
-    const slug = (id: string) => getCatalog().engineCatalog.get(ev.state.G.cardIndex[id]!.definitionId)!.slug;
-    const discards = legalActions(ev.state, ev.viewer).flatMap((a) => ((a.args as { cardIds?: string[] } | undefined)?.cardIds ?? []).map(slug));
-    expect(discards.sort()).toEqual(cases.evelyn!.real.map((r) => /cardIds:\[([^@]+)@/.exec(r)![1]!).sort());
-    // Dying Night: V's Pistol ("{Attack} Decrease a Gig by up to 2") and Zetatech Faceplate ("adjust a Gig by up
-    // to 1") in one attack, both listing every Gig: the step is Dying Night's.
-    const dn = read(cases.dyingNight!);
-    const pc = dn.state.G.turnMetadata.pendingChoice as { payload?: { sourceCardId?: string; adjustGig?: { direction?: string; maxAmount?: number } } };
-    expect(dn.simIdOf.get(pc.payload!.sourceCardId!)).toBe((cases.dyingNight!.now.controls!.pending as SimPending).sourceCard!.id);
-    expect(pc.payload!.adjustGig).toMatchObject({ direction: "decrease", maxAmount: 2 });
-  }, 60_000);
+      expect(legalActions(r.state, r.viewer).map((a) => what(r.state, a)).sort()).toEqual([...c.real].sort());
+    }, 60_000);
+  }
 });

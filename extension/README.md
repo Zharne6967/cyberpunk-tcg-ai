@@ -90,9 +90,12 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   „increase a Gig”, Call Legendy w React Step → „choose one effect”, karta Quick) i z jego zagrań (np. Live with the
   Aftermath: którą swoją Jednostkę pokonujesz) — Coach odtwarza je z zapamiętanej pozycji tej tury. Przy kilku
   efektach naraz bierze krok karty, którą wskazuje strona (Dying Night: V's Pistol obok Zetatech Faceplate), a
-  dobraną kartę bierze z ręki, którą pokazuje strona (Evelyn Parker: „Draw 1… discard 1”). Z 1127 wyborów
-  w testach z talią River (33 w turze rywala) 1120 dokładnie jak w grze (wcześniej 1020 z 1094, a w turze rywala
-  żaden); w puli talii z mety 1363 z 1372.
+  dobraną kartę bierze z ręki, którą pokazuje strona (Evelyn Parker: „Draw 1… discard 1”). Porównuje też Gigi obu
+  graczy ze stołem na stronie (Padre kopiuje Gig na Twój → Twoja Meredith Stout; Rogue Amendiares: dwa odrzucenia
+  po kolei; Augmented Negotiators po kilku krokach Gearów atakującego). „Discard 2”: Coach liczy każdą parę kart
+  (wcześniej najwyżej 24 — przy 8 kartach część par w ogóle nie była brana pod uwagę). Z 1127 wyborów w testach
+  z talią River (33 w turze rywala) 1125 dokładnie jak w grze — 2 pozostałe to „Call” zakrytej Legendy, której
+  strona nie pokazuje (wcześniej 1020 z 1094, a w turze rywala żaden); w puli talii z mety 1372 z 1372.
   Którymi Legendami zapłacić, Coach liczy osobno po wyborze ruchu (jako opcje głównego przeszukiwania rozmywały
   je: bot z nimi wygrywał 28/64 = 43,8%).
 - 0.1.11: Gear na Legendzie w strefie Legend tylko, gdy jego tekst coś tam daje (Radioport, Zetatech Faceplate) —

@@ -286,6 +286,7 @@ function replayChoice(now: SimSnapshot, pending: SimPending, previous: SimSnapsh
   let best: { conv: SimConversion; score: number } | null = null;
   const me0 = now.self?.playerId;
   const hand = (me0 ? (now.players?.[me0]?.hand ?? []) : []).map((c) => (c.cardId ? simSlug(c.cardId) : undefined)).filter((x): x is string => !!x);
+  const gigs = siteGigs(now);
   for (const earlier of previous) {
     const prev = withLaterKnowledge(earlier, now);
     // The rival's Main Phase (your choice comes from the rival's move, e.g. Live with the Aftermath: "Each player
@@ -324,8 +325,8 @@ function replayChoice(now: SimSnapshot, pending: SimPending, previous: SimSnapsh
       const playedEngine = [...conv.simIdOf].filter(([, sim]) => playedSim.includes(sim)).map(([id]) => id);
       const named = all.filter((x) => mentions(x, engineId) || playedEngine.some((id) => mentions(x, id)));
       const others = all.filter((x) => !named.includes(x) && x.move !== "passPhase");
-      const byName = reachChoice(conv.state, conv.viewer, named, engineId, pending, { actor, hand });
-      const byOther = byName && byName.score >= 1 ? null : reachChoice(conv.state, conv.viewer, others, engineId, pending, { actor, hand });
+      const byName = reachChoice(conv.state, conv.viewer, named, engineId, pending, { actor, hand, gigs });
+      const byOther = byName && byName.score >= 1 ? null : reachChoice(conv.state, conv.viewer, others, engineId, pending, { actor, hand, gigs });
       const found = byOther && (!byName || byOther.score > byName.score) ? byOther : byName;
       if (found) {
         syncGigs(found.state, now, conv.viewer as string);
@@ -357,13 +358,17 @@ function replayChoice(now: SimSnapshot, pending: SimPending, previous: SimSnapsh
     // the rest, which may use up the search before the host's attack.
     const host = (conv.state.G.cardIndex[engineId]?.meta as { attachedToId?: string | null } | undefined)?.attachedToId;
     const byHost = host ? all.filter((x) => !candidates.includes(x) && mentions(x, host)) : [];
-    const rest = [...all.filter((x) => !candidates.includes(x) && !byHost.includes(x) && x.move !== "passPhase"), ...all.filter((x) => !candidates.includes(x) && x.move === "passPhase")];
+    // In an attack (the site's turn step), your attacks next: a Blocker's effect (Augmented Negotiators: "When this
+    // Unit uses {Blocker}, a Rival discards 1") opens after your attack, and playing cards first uses up the search.
+    const attacking = now.game?.turnStep === "attack" || !!pending.attackContext;
+    const attacks = attacking ? all.filter((x) => !candidates.includes(x) && !byHost.includes(x) && (x.move === "attackRival" || x.move === "attackUnit")) : [];
+    const rest = [...all.filter((x) => !candidates.includes(x) && !byHost.includes(x) && !attacks.includes(x) && x.move !== "passPhase"), ...all.filter((x) => !candidates.includes(x) && x.move === "passPhase")];
     // Each group only while no move of an earlier one reached the choice exactly (Evelyn Parker's "discard" opens
     // from her own play and from Les Elemens': your hand as the site shows it tells which).
     let found: { state: MatchState; score: number } | null = null;
-    for (const group of [candidates, byHost, rest]) {
+    for (const group of [candidates, byHost, attacks, rest]) {
       if (found && found.score >= 1) break;
-      const r = group.length ? reachChoice(conv.state, conv.viewer, group, engineId, pending, { hand }) : null;
+      const r = group.length ? reachChoice(conv.state, conv.viewer, group, engineId, pending, { hand, gigs }) : null;
       if (r && (!found || r.score > found.score)) found = r;
     }
     if (found) {
@@ -440,7 +445,9 @@ function syncGigs(s: MatchState, now: SimSnapshot, viewer: string): void {
           pl.gigArea = (pl.gigArea as string[]).filter((x) => x !== id) as never;
           pl.fixerArea = (pl.fixerArea as string[]).filter((x) => x !== id) as never;
         }
-        mine.push(id);
+        // The filter above made new lists: onto this player's new one (the D20 stolen with 6th Street Recruits'
+        // D6 was left in no Gig area).
+        (s.G.players[pid]!.gigArea as string[]).push(id);
         other.location = "gigArea";
         other.ownerId = pid as never;
       }
@@ -454,7 +461,11 @@ function syncGigs(s: MatchState, now: SimSnapshot, viewer: string): void {
 function optionWords(s: MatchState, a: Action): string[] {
   const out: string[] = [];
   const triggers = (s.G.turnMetadata.pendingChoice as { type?: string; payload?: { options?: { triggerId: string; cardName: string }[] } } | undefined)?.payload?.options;
-  for (const v of Object.values((a.args ?? {}) as Record<string, unknown>).flat()) {
+  const values = Object.values((a.args ?? {}) as Record<string, unknown>).flat();
+  // A move naming a card or a die is named by it, not by its kind ("adjust" fits every Gig: La Llorona's
+  // "increase a Gig by up to 3" on your D6 or on your D12).
+  const named = values.some((v) => typeof v === "string" && (!!s.G.cardIndex[v] || !!s.G.gigDice[v]));
+  for (const v of values) {
     if (typeof v !== "string") continue;
     const c = s.G.cardIndex[v];
     if (c) {
@@ -465,25 +476,38 @@ function optionWords(s: MatchState, a: Action): string[] {
     } else if (s.G.gigDice[v]) out.push(norm(`${s.G.gigDice[v]!.dieType} ${s.G.gigDice[v]!.faceValue}`), norm(String(s.G.gigDice[v]!.dieType)));
     // Which trigger first: the card it comes from (the site's buttons are those cards).
     else if (triggers?.some((t) => t.triggerId === v)) out.push(norm(triggers.find((t) => t.triggerId === v)!.cardName));
-    else out.push(norm(v));
+    else if (!named) out.push(norm(v));
   }
   return out.filter(Boolean);
 }
 const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
 
-/**
- * Replay each move (and, for an effect in several steps, each answer to its earlier steps) until a choice of
- * yours from the site's source card opens; when the site lists its options, the step whose options match
- * them best is taken (e.g. River Ward: "which Gear" first, then "which host" — the site may show the second).
- */
 /** How many cards your hand in `s` differs by from the hand the site shows (slugs; 0 when not given). */
 function handOff(s: MatchState, viewer: PlayerId, want: string[] | undefined): number {
   if (!want) return 0;
+  return multisetOff(((s.G.players[viewer as string]?.zones.hand ?? []) as string[]).map((id) => catalog().engineCatalog.get(s.G.cardIndex[id]?.definitionId ?? "")?.slug ?? "?"), want);
+}
+
+/** Both players' Gigs as the site shows them ("d8:4"), yours first. */
+type SiteGigs = { mine: string[]; theirs: string[] };
+function siteGigs(now: SimSnapshot): SiteGigs {
+  const me = now.self?.playerId;
+  const of = (p: SimPlayer | undefined) => (p?.gigDice ?? []).map((d) => `${(d.label ?? `d${d.sides ?? 0}`).toLowerCase()}:${d.value}`);
+  const rival = Object.keys(now.players ?? {}).find((p) => p !== me);
+  return { mine: of(me ? now.players?.[me] : undefined), theirs: of(rival ? now.players?.[rival] : undefined) };
+}
+
+/** How many Gigs in `s` differ from the site's (type and value, per player; 0 when not given). */
+function gigOff(s: MatchState, viewer: PlayerId, want: SiteGigs | undefined): number {
+  if (!want) return 0;
+  const rival = Object.keys(s.G.players).find((p) => p !== viewer);
+  const of = (pid: string | undefined) => (pid ? ((s.G.players[pid]?.gigArea ?? []) as string[]) : []).map((id) => `${String(s.G.gigDice[id]?.dieType).toLowerCase()}:${s.G.gigDice[id]?.faceValue}`);
+  return multisetOff(of(viewer as string), want.mine) + multisetOff(of(rival), want.theirs);
+}
+
+function multisetOff(have: string[], want: string[]): number {
   const left = new Map<string, number>();
-  for (const id of (s.G.players[viewer as string]?.zones.hand ?? []) as string[]) {
-    const slug = catalog().engineCatalog.get(s.G.cardIndex[id]?.definitionId ?? "")?.slug ?? "?";
-    left.set(slug, (left.get(slug) ?? 0) + 1);
-  }
+  for (const h of have) left.set(h, (left.get(h) ?? 0) + 1);
   let off = 0;
   for (const w of want) {
     const n = left.get(w) ?? 0;
@@ -494,6 +518,11 @@ function handOff(s: MatchState, viewer: PlayerId, want: string[] | undefined): n
   return off;
 }
 
+/**
+ * Replay each move (and, for an effect in several steps, each answer to its earlier steps) until a choice of
+ * yours from the site's source card opens; when the site lists its options, the step whose options match
+ * them best is taken (e.g. River Ward: "which Gear" first, then "which host" — the site may show the second).
+ */
 function reachChoice(
   start: MatchState,
   viewer: PlayerId,
@@ -503,14 +532,18 @@ function reachChoice(
   /**
    * maxDepth: how many of your earlier steps to answer; quietFirst: answers that change nothing first, and stop at
    * a full match; actor: who plays `moves` (the rival, when your choice comes from the rival's move); hand: your
-   * hand as the site shows it (card slugs), a step with another hand ranks lower.
+   * hand as the site shows it (card slugs), a step with another hand ranks lower; gigs: the Gigs as the site
+   * shows them, answers that leave the table like that are tried first.
    */
-  how: { maxDepth?: number; quietFirst?: boolean; actor?: PlayerId; hand?: string[] } = {},
+  how: { maxDepth?: number; quietFirst?: boolean; actor?: PlayerId; hand?: string[]; gigs?: SiteGigs } = {},
 ): { state: MatchState; score: number } | null {
   const labels = (pending.options ?? []).map(norm).filter(Boolean);
   const maxDepth = how.maxDepth ?? 3;
   let best: { state: MatchState; score: number; depth: number } | null = null;
   let budget = 600;
+  // Answers tried past maxDepth (one line each, no branching): a long chain of "when spent" steps. Per move, so
+  // that the moves tried first do not use it up.
+  let deep = 0;
   const done = () => how.quietFirst && !!best && (best as { score: number }).score >= 1;
   const consider = (s: MatchState, depth: number) => {
     const options = legalActions(s, viewer);
@@ -525,7 +558,7 @@ function reachChoice(
     // An option the site does not list costs a little (MaxTac Squadron ×2: the first one readied Dexter DeShawn,
     // so the second lists Jackie Welles and Padre only).
     const extra = labels.length ? words.filter((ws) => ws.length && Math.max(0, ...labels.flatMap((l) => ws.map((w) => one(w, l)))) < 0.5).length / options.length : 0;
-    const full = (labels.length ? labels.reduce((sum, l) => sum + match(l), 0) / labels.length : 1) - 0.04 * extra - 0.03 * Math.min(3, handOff(s, viewer, how.hand));
+    const full = (labels.length ? labels.reduce((sum, l) => sum + match(l), 0) / labels.length : 1) - 0.04 * extra - 0.03 * Math.min(3, handOff(s, viewer, how.hand)) - 0.03 * Math.min(3, gigOff(s, viewer, how.gigs));
     // A step of another card than the one the site names (e.g. a "when spent" adjust before 6th Street Recruits'
     // "increase a Gig by up to 6") is never a full match, and ranks below that card's step with options alike
     // (Zetatech Faceplate's "adjust a Gig by up to 1" and Dying Night: V's Pistol's "{Attack} Decrease a Gig by
@@ -534,11 +567,22 @@ function reachChoice(
     const score = from && from !== sourceId ? Math.min(full, 0.95) * 0.85 : full;
     if (!best || score > best.score || (score === best.score && depth < best.depth)) best = { state: s, score, depth };
   };
+  // How far a position is from the table the site shows (your hand, both players' Gigs).
+  const off = (s: MatchState) => gigOff(s, viewer, how.gigs) + handOff(s, viewer, how.hand);
+  // Answers played (the first `limit`), those closest to the site's table first when it shows one (then all of
+  // up to 64 are tried; stable: in the given order otherwise).
+  const fitFirst = (s: MatchState, pid: PlayerId, options: Action[], limit: number) =>
+    options
+      .slice(0, how.gigs || how.hand ? 64 : limit)
+      .map((action) => ({ action, next: applyAction(s, pid, action) }))
+      .filter((n): n is { action: Action; next: MatchState } => !!n.next)
+      .map((n) => ({ ...n, off: off(n.next) }))
+      .sort((a, b) => a.off - b.off);
   const follow = (s: MatchState | null, depth: number) => {
     if (--budget < 0 || done()) return;
     // Your forced steps, and the rival letting an attack through (the site shows your choice, so the
     // attack went on — e.g. which Gig to steal).
-    for (let step = 0; s && step < 8; step++) {
+    for (let step = 0; s && step < 12; step++) {
       const turn = actorOf(s);
       if (!turn) return;
       const options = legalActions(s, turn.pid);
@@ -550,8 +594,22 @@ function reachChoice(
           // A later step (of the same effect, or after another card's choice — e.g. which trigger first):
           // answer this one each way, a few levels deep.
           const order = how.quietFirst ? [...options.filter(quiet), ...options.filter((o) => !quiet(o))] : options;
-          if (depth < maxDepth && !(same && best && (best as { score: number }).score === 1)) for (const o of order.slice(0, 8)) follow(applyAction(s, viewer, o), depth + 1);
-          return;
+          // The card's own earlier step each way (La Llorona: which of 8 Gigs), another card's a few — those
+          // leaving the Gigs as the site shows them first.
+          if (same && best && (best as { score: number }).score === 1) return;
+          if (depth < maxDepth) {
+            for (const n of fitFirst(s, viewer, order, same ? 16 : 8).slice(0, same ? 16 : 8)) follow(n.next, depth + 1);
+            return;
+          }
+          // Deeper than that: on with the one answer that brings the table closer to the site's (Rogue Amendiares
+          // twice — two odd Gigs stolen: you discarded Sandevistan to the first, the site shows the second).
+          // Another card's step on the way (Augmented Negotiators blocking after four "when spent" steps of the
+          // attacker's Gear): the closest answer even when no closer.
+          if ((deep -= options.length) < 0) return;
+          const closer = fitFirst(s, viewer, order, 1)[0];
+          if (!closer || (same && closer.off >= off(s))) return;
+          s = closer.next;
+          continue;
         }
         // Your React Step to the rival's attack that opened this choice later (e.g. Rogue Amendiares: its Legend
         // steals a Gig, a Rival discards 1): you let the attack through.
@@ -567,18 +625,23 @@ function reachChoice(
         // A choice from the rival's card (Augmented Negotiators: "When this Unit uses {Blocker}, a Rival
         // discards 1"): the rival used that card; otherwise the rival let the attack through.
         const pass = options.find((o) => mentions(o, sourceId)) ?? options.find((o) => o.move === "passPhase") ?? options.find((o) => o.move === "resolveAttack") ?? options.find((o) => !PLAYS.has(o.move));
-        // The rival's own choices in its move (the site already made them; e.g. which Gig it adjusts decides
-        // whether your Meredith Stout triggers): the one naming the card, else each of a few.
-        if (s.G.turnMetadata.pendingChoice && (how.actor === turn.pid || s.G.attackState)) {
+        // The rival's choices — in its move (the site already made them; e.g. which Gig it adjusts decides
+        // whether your Meredith Stout triggers) or in yours (Live with the Aftermath: "Each player defeats one of
+        // their Units"): the one naming the card, else each of a few.
+        if (s.G.turnMetadata.pendingChoice) {
           const named = options.find((o) => mentions(o, sourceId));
           if (named || options.length === 1 || depth >= maxDepth) {
-            s = applyAction(s, turn.pid, named ?? options[0]!);
+            // Deeper than maxDepth: the answer closest to the site's table.
+            if (!named && options.length > 1 && (deep -= options.length) < 0) return;
+            s = named || options.length === 1 ? applyAction(s, turn.pid, named ?? options[0]!) : (fitFirst(s, turn.pid, options, 1)[0]?.next ?? null);
             continue;
           }
-          // One answer per thing it picks (each die, each card): the value matters less than which one.
+          // The answers leaving the Gigs as the site shows them first (Padre: Man of the Cross copies one Gig onto
+          // another — onto yours sets off your Meredith Stout); then one per thing it picks (each die, each card).
           const what = (o: Action) => { const g = (o.args ?? {}) as Record<string, unknown>; return JSON.stringify(g.dieId ?? g.targetIds ?? g.cardIds ?? g.cardId ?? g); };
-          const picks = options.filter((o, i) => options.findIndex((x) => what(x) === what(o)) === i);
-          for (const o of picks.slice(0, 8)) follow(applyAction(s, turn.pid, o), depth + 1);
+          const seen = new Set<string>();
+          const picks = fitFirst(s, turn.pid, options, 64).filter((n) => !seen.has(`${what(n.action)}:${n.off}`) && !!seen.add(`${what(n.action)}:${n.off}`));
+          for (const n of picks.slice(0, 8)) follow(n.next, depth + 1);
           return;
         }
         if (!pass || !s.G.attackState) return;
@@ -587,6 +650,7 @@ function reachChoice(
     }
   };
   for (const a of moves) {
+    deep = 600;
     follow(applyAction(start, how.actor ?? viewer, a), 0);
     if (best && (best as { score: number }).score === 1 && (!labels.length || how.quietFirst)) break;
   }

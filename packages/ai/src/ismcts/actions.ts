@@ -90,7 +90,7 @@ export function legalActions(state: MatchState, pid: PlayerId, prompt: PlayerPro
   if (prompt.status === "choice" && prompt.choice) {
     const choice = prompt.choice;
     const needsView = choice.type === "chooseTarget" && (choice.payload as { targetKind?: string }).targetKind === "gig";
-    const pairs = needsView ? gigCopyPairs(choice, state) : null;
+    const pairs = needsView ? gigCopyPairs(choice, state) : discardSets(choice, state);
     const list = dedupe([
       ...(needsView ? expandAtomicGigAdjust(choice, filterMatchView(state, pid)) : []),
       ...(pairs ?? enumerateChoiceActions(choice).map(strip)),
@@ -135,6 +135,40 @@ function gigCopyPairs(choice: unknown, state: MatchState): Action[] | null {
     }
   if (p.canDecline) out.push({ move: "resolveEffectTarget", args: { pass: true } });
   return out.length ? out : null;
+}
+
+/**
+ * "Discard 2" and more (Maman Brigitte: Spirit of Death): the engine lists at most 24 sets — with 8 cards (28 pairs)
+ * some were never searched. Every set instead, one per kind (copies of a card are alike), at most 120.
+ * null: not such a choice.
+ */
+function discardSets(choice: unknown, state: MatchState): Action[] | null {
+  const p = (choice as { payload?: { type?: string; amount?: number; eligibleIds?: string[]; canDecline?: boolean } }).payload;
+  const amount = p?.amount ?? 1;
+  const ids = p?.eligibleIds ?? [];
+  if (p?.type !== "discardFromHand" || amount < 2 || ids.length < amount) return null;
+  const kind = (id: string) => state.G.cardIndex[id]?.definitionId ?? id;
+  const out: Action[] = [];
+  const seen = new Set<string>();
+  const visit = (start: number, picked: string[]) => {
+    if (out.length >= 120) return;
+    if (picked.length === amount) {
+      const k = picked.map(kind).sort().join(",");
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push({ move: "resolveDiscardFromHand", args: { cardIds: [...picked] } });
+      }
+      return;
+    }
+    for (let i = start; i < ids.length && out.length < 120; i++) {
+      picked.push(ids[i]!);
+      visit(i + 1, picked);
+      picked.pop();
+    }
+  };
+  visit(0, []);
+  if (p.canDecline) out.push({ move: "resolveDiscardFromHand", args: { pass: true } });
+  return out;
 }
 
 /** The engine's default resolver for a pending choice (used for scry and as a fallback). */

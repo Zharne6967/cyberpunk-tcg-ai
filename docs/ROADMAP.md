@@ -58,12 +58,25 @@ pokazuje tylko Legendy niegotowe po pierwszej), krok innej karty niż wskazana p
 V's Pistol i Zetatech Faceplate w jednym ataku), ruchy nosiciela Gearu próbowane przed resztą, ręka z odtworzenia
 porównana z ręką na stronie, a karta, którą strona pokazuje jako dobraną, zawsze leży na wierzchu talii (zgadnięta
 lista mogła nie mieć już kopii — Evelyn Parker, V: Streetkid). Test `replay-choices.json`. Roundtrip (60 gier):
-z talią River 1120/1127 (było 1114), pula mety 1363/1372 (było 1342; Dying Night 14 → 0).
+z talią River 1118/1127 (2× Radioport ukryte filtrem, patrz niżej), pula mety 1363/1372 (było 1342; Dying Night 14 → 0).
+
+2026-12-08: reszta różnic wyborów. Odtwarzanie porównuje też **Gigi obu graczy** ze stroną i najpierw próbuje
+odpowiedzi, po których stół wygląda jak na stronie (Padre: Man of the Cross kopiuje Gig na Twój → Twoja Meredith
+Stout); własny wcześniejszy krok tej samej karty sprawdzany do 16 opcji (La Llorona: który z 8 Gigów), słowo
+rodzaju („adjust”) nie liczy się przy ruchu z kością/kartą; wybory rywala w Twoim ruchu (Live with the Aftermath →
+Zetatech Faceplate); poza limitem głębokości jedna linia dalej z odpowiedzią najbliższą stronie (osobny limit 1500;
+Rogue Amendiares: dwa odrzucenia, Augmented Negotiators po czterech krokach Gearów); w fazie ataku Twoje ataki jako
+osobna grupa przed resztą ruchów. Błąd w `syncGigs`: kość przeniesiona do gracza trafiała do starej kopii listy
+(D20 ukradziona razem z D6 — 6th Street Recruits). „Discard 2”: `discardSets` w `ismcts/actions.ts` — wszystkie
+zestawy kart (silnik dawał najwyżej 24, Maman Brigitte z 8 kartami ma 28 par). Test: 9 zapisanych wyborów
+w `replay-choices.json` musi dać dokładnie opcje z gry (10 przypadków), próg testu roundtrip 5% → 1%. Zrzut
+roundtripu ma teraz wszystkie pozycje i ruchy. **Roundtrip 60 gier: talia River 1125/1127, pula mety 1372/1372.**
+Uwaga do wcześniejszych liczb: filtrowałem wynik `grep -v "e.g."`, a kropka w grep to dowolny znak — linia
+„arasaka-em**erge**ncy-radioport” znikała. River wczoraj wieczorem to 1118/1127, nie 1120. Filtrować `grep -vF "e.g."`.
 
 Zostało:
-1. Pojedyncze różnice wyborów: Meredith Stout (zagranie rywala z nieznanej karty), Rogue (Twoja odpowiedź w React
-   Step zagrywająca kartę), Augmented Negotiators (blok rywala po wyzwalaczach Twojego ataku), La Llorona,
-   Zetatech Faceplate (nie czytany), Maman Brigitte (silnik wylicza najwyżej 24 pary kart do odrzucenia).
+1. Arasaka Emergency Radioport („Call” zakrytej Legendy): strona nie mówi, która zakryta Legenda leży na którym
+   miejscu — nie do odczytania.
 
 ## Meta z raportów cyberpunk-tcg-sim.online + wtyczka 0.1.7 (2026-12-06)
 Symulator publikuje własne raporty mety (https://cyberpunk-tcg-sim.online/meta): tygodniowy przegląd wszystkich
