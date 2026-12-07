@@ -49,12 +49,21 @@ więc Coach szuka głównego ruchu bez nich, a potem osobno (`rootActions`, ≤2
 Audyt Coacha (12 gier, 72 pozycje): 0 bezsensownych porad, shortSearch 3/72 (wcześniej 31/360).
 **Self-play** 1200 gier z obecną metą i talią Johnny Royce River: walidacja krzyżowa log loss 0,5360 vs 0,5391
 (trafność 70,6% vs 69,6%); `selfplay.ts` odkłada teraz gry po skrócie numeru (podział `game % 5` pokrywał się
-z parami talii i dawał stronniczy wynik). Bramka 1: 69/128 = 53,9% (przedział 45–62%).
+z parami talii i dawał stronniczy wynik). Bramka 1: 69/128 = 53,9% (przedział 45–62%), bramka 2 (ziarno gate3)
+27/61 = 44% → łącznie 96/189 ≈ 51%: **zostaje obecny `eval-model.json`** (lepszy log loss nie dał wygranych;
+kandydat nie wchodzi do repo, `eval-model.candidate.json` w .gitignore).
+
+Noc: odtwarzanie wyborów — opcja, której strona nie pokazuje, lekko obniża dopasowanie (MaxTac Squadron ×2: druga
+pokazuje tylko Legendy niegotowe po pierwszej), krok innej karty niż wskazana przez stronę rankuje niżej (Dying Night:
+V's Pistol i Zetatech Faceplate w jednym ataku), ruchy nosiciela Gearu próbowane przed resztą, ręka z odtworzenia
+porównana z ręką na stronie, a karta, którą strona pokazuje jako dobraną, zawsze leży na wierzchu talii (zgadnięta
+lista mogła nie mieć już kopii — Evelyn Parker, V: Streetkid). Test `replay-choices.json`. Roundtrip (60 gier):
+z talią River 1120/1127 (było 1114), pula mety 1363/1372 (było 1342; Dying Night 14 → 0).
 
 Zostało:
-1. Druga bramka nowego modelu (128 gier, ziarno gate3) — wdrożyć, jeśli łącznie wyraźnie > 50%.
-2. Pojedyncze różnice wyborów: Meredith Stout (zagranie rywala z nieznanej karty), Rogue, Zetatech Faceplate (2),
-   6th Street Recruits, MaxTac, V: Streetkid, Hanako (Gigi obu graczy o tych samych wartościach).
+1. Pojedyncze różnice wyborów: Meredith Stout (zagranie rywala z nieznanej karty), Rogue (Twoja odpowiedź w React
+   Step zagrywająca kartę), Augmented Negotiators (blok rywala po wyzwalaczach Twojego ataku), La Llorona,
+   Zetatech Faceplate (nie czytany), Maman Brigitte (silnik wylicza najwyżej 24 pary kart do odrzucenia).
 
 ## Meta z raportów cyberpunk-tcg-sim.online + wtyczka 0.1.7 (2026-12-06)
 Symulator publikuje własne raporty mety (https://cyberpunk-tcg-sim.online/meta): tygodniowy przegląd wszystkich

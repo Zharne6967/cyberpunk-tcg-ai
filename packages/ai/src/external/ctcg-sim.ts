@@ -284,6 +284,8 @@ function replayChoice(now: SimSnapshot, pending: SimPending, previous: SimSnapsh
   const splitMove = /attack_target|equip|attach|host/i.test(pending.type ?? "");
   let fallback: SimConversion | null = null;
   let best: { conv: SimConversion; score: number } | null = null;
+  const me0 = now.self?.playerId;
+  const hand = (me0 ? (now.players?.[me0]?.hand ?? []) : []).map((c) => (c.cardId ? simSlug(c.cardId) : undefined)).filter((x): x is string => !!x);
   for (const earlier of previous) {
     const prev = withLaterKnowledge(earlier, now);
     // The rival's Main Phase (your choice comes from the rival's move, e.g. Live with the Aftermath: "Each player
@@ -322,7 +324,9 @@ function replayChoice(now: SimSnapshot, pending: SimPending, previous: SimSnapsh
       const playedEngine = [...conv.simIdOf].filter(([, sim]) => playedSim.includes(sim)).map(([id]) => id);
       const named = all.filter((x) => mentions(x, engineId) || playedEngine.some((id) => mentions(x, id)));
       const others = all.filter((x) => !named.includes(x) && x.move !== "passPhase");
-      const found = reachChoice(conv.state, conv.viewer, named, engineId, pending, { actor }) ?? reachChoice(conv.state, conv.viewer, others, engineId, pending, { actor });
+      const byName = reachChoice(conv.state, conv.viewer, named, engineId, pending, { actor, hand });
+      const byOther = byName && byName.score >= 1 ? null : reachChoice(conv.state, conv.viewer, others, engineId, pending, { actor, hand });
+      const found = byOther && (!byName || byOther.score > byName.score) ? byOther : byName;
       if (found) {
         syncGigs(found.state, now, conv.viewer as string);
         const c: SimConversion = { ok: true, state: found.state, viewer: conv.viewer, simIdOf: conv.simIdOf, ...(conv.notes ? { notes: conv.notes } : {}) };
@@ -349,8 +353,19 @@ function replayChoice(now: SimSnapshot, pending: SimPending, previous: SimSnapsh
     // The moves that may have led here: those naming the card first, then any other (a trigger such as
     // Arasaka Emergency Radioport's "when this Legend is spent" opens a choice from a card the move does not name).
     // Passing the turn last: "at the end of your turn" effects (MaxTac Squadron: ready a friendly face-up Legend).
-    const rest = [...all.filter((x) => !candidates.includes(x) && x.move !== "passPhase"), ...all.filter((x) => !candidates.includes(x) && x.move === "passPhase")];
-    const found = reachChoice(conv.state, conv.viewer, candidates, engineId, pending) ?? reachChoice(conv.state, conv.viewer, rest, engineId, pending);
+    // A Gear's moves are its host's (Dying Night: V's Pistol: "{Attack} Decrease a Gig by up to 2"): tried before
+    // the rest, which may use up the search before the host's attack.
+    const host = (conv.state.G.cardIndex[engineId]?.meta as { attachedToId?: string | null } | undefined)?.attachedToId;
+    const byHost = host ? all.filter((x) => !candidates.includes(x) && mentions(x, host)) : [];
+    const rest = [...all.filter((x) => !candidates.includes(x) && !byHost.includes(x) && x.move !== "passPhase"), ...all.filter((x) => !candidates.includes(x) && x.move === "passPhase")];
+    // Each group only while no move of an earlier one reached the choice exactly (Evelyn Parker's "discard" opens
+    // from her own play and from Les Elemens': your hand as the site shows it tells which).
+    let found: { state: MatchState; score: number } | null = null;
+    for (const group of [candidates, byHost, rest]) {
+      if (found && found.score >= 1) break;
+      const r = group.length ? reachChoice(conv.state, conv.viewer, group, engineId, pending, { hand }) : null;
+      if (r && (!found || r.score > found.score)) found = r;
+    }
     if (found) {
       syncGigs(found.state, now, conv.viewer as string);
       const c: SimConversion = { ok: true, state: found.state, viewer: conv.viewer, simIdOf: conv.simIdOf, ...(conv.notes ? { notes: conv.notes } : {}) };
@@ -461,6 +476,24 @@ const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
  * yours from the site's source card opens; when the site lists its options, the step whose options match
  * them best is taken (e.g. River Ward: "which Gear" first, then "which host" — the site may show the second).
  */
+/** How many cards your hand in `s` differs by from the hand the site shows (slugs; 0 when not given). */
+function handOff(s: MatchState, viewer: PlayerId, want: string[] | undefined): number {
+  if (!want) return 0;
+  const left = new Map<string, number>();
+  for (const id of (s.G.players[viewer as string]?.zones.hand ?? []) as string[]) {
+    const slug = catalog().engineCatalog.get(s.G.cardIndex[id]?.definitionId ?? "")?.slug ?? "?";
+    left.set(slug, (left.get(slug) ?? 0) + 1);
+  }
+  let off = 0;
+  for (const w of want) {
+    const n = left.get(w) ?? 0;
+    if (n) left.set(w, n - 1);
+    else off++;
+  }
+  for (const n of left.values()) off += n;
+  return off;
+}
+
 function reachChoice(
   start: MatchState,
   viewer: PlayerId,
@@ -469,9 +502,10 @@ function reachChoice(
   pending: SimPending,
   /**
    * maxDepth: how many of your earlier steps to answer; quietFirst: answers that change nothing first, and stop at
-   * a full match; actor: who plays `moves` (the rival, when your choice comes from the rival's move).
+   * a full match; actor: who plays `moves` (the rival, when your choice comes from the rival's move); hand: your
+   * hand as the site shows it (card slugs), a step with another hand ranks lower.
    */
-  how: { maxDepth?: number; quietFirst?: boolean; actor?: PlayerId } = {},
+  how: { maxDepth?: number; quietFirst?: boolean; actor?: PlayerId; hand?: string[] } = {},
 ): { state: MatchState; score: number } | null {
   const labels = (pending.options ?? []).map(norm).filter(Boolean);
   const maxDepth = how.maxDepth ?? 3;
@@ -486,13 +520,18 @@ function reachChoice(
     // A label matched by a whole word (a card's name, "D8 5") counts fully, by a part of it ("D8") half.
     // A die type alone ("D12") is half a match for a die with its value ("D12 7"): Hanako's first step lists
     // your D12 (11), the step the site shows lists the rival's D12 (7).
-    const match = (l: string) =>
-      Math.max(0, ...words.flatMap((ws) => ws.map((w) => (!w ? 0 : w === l ? 1 : l.includes(w) ? (w.length >= l.length * 0.6 && !/^D\d+$/.test(w) ? 1 : 0.5) : w.includes(l) ? 0.8 : 0))));
-    const full = labels.length ? labels.reduce((sum, l) => sum + match(l), 0) / labels.length : 1;
+    const one = (w: string, l: string) => (!w ? 0 : w === l ? 1 : l.includes(w) ? (w.length >= l.length * 0.6 && !/^D\d+$/.test(w) ? 1 : 0.5) : w.includes(l) ? 0.8 : 0);
+    const match = (l: string) => Math.max(0, ...words.flatMap((ws) => ws.map((w) => one(w, l))));
+    // An option the site does not list costs a little (MaxTac Squadron ×2: the first one readied Dexter DeShawn,
+    // so the second lists Jackie Welles and Padre only).
+    const extra = labels.length ? words.filter((ws) => ws.length && Math.max(0, ...labels.flatMap((l) => ws.map((w) => one(w, l)))) < 0.5).length / options.length : 0;
+    const full = (labels.length ? labels.reduce((sum, l) => sum + match(l), 0) / labels.length : 1) - 0.04 * extra - 0.03 * Math.min(3, handOff(s, viewer, how.hand));
     // A step of another card than the one the site names (e.g. a "when spent" adjust before 6th Street Recruits'
-    // "increase a Gig by up to 6") is never a full match.
+    // "increase a Gig by up to 6") is never a full match, and ranks below that card's step with options alike
+    // (Zetatech Faceplate's "adjust a Gig by up to 1" and Dying Night: V's Pistol's "{Attack} Decrease a Gig by
+    // up to 2" in one attack: both list every Gig).
     const from = (s.G.turnMetadata.pendingChoice as { payload?: { sourceCardId?: string } } | undefined)?.payload?.sourceCardId;
-    const score = from && from !== sourceId ? Math.min(full, 0.95) : full;
+    const score = from && from !== sourceId ? Math.min(full, 0.95) * 0.85 : full;
     if (!best || score > best.score || (score === best.score && depth < best.depth)) best = { state: s, score, depth };
   };
   const follow = (s: MatchState | null, depth: number) => {
@@ -758,8 +797,16 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
       const top: string[] = [];
       for (const cardId of sp.deckTop) {
         const def = simSlug(cardId) ? catalog().bySlug(simSlug(cardId)!) : undefined;
-        const i = def ? zones.deck!.findIndex((id) => !top.includes(id) && s.G.cardIndex[id]!.definitionId === def.id) : -1;
+        if (!def) continue;
+        const i = zones.deck!.findIndex((id) => s.G.cardIndex[id]!.definitionId === def.id);
         if (i >= 0) top.push(zones.deck!.splice(i, 1)[0]!);
+        // The guessed list has no copy left (Evelyn Parker drew a second Peace Offering): the last card of the
+        // deck, a guess as well, is that card.
+        else if (zones.deck!.length) {
+          const id = zones.deck!.pop()!;
+          s.G.cardIndex[id]!.definitionId = def.id as never;
+          top.push(id);
+        }
       }
       zones.deck = [...top, ...zones.deck!];
     }

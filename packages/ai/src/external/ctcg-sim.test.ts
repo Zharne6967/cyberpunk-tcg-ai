@@ -399,4 +399,26 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
     // A rival's Gear on a face-up Legend counts as a card they have shown (the likeliest-list guess uses it).
     expect(seenOf(me).cards["arasaka-emergency-radioport"]).toBe(1);
   });
+
+  it("a replayed choice draws the card the site shows drawn, and is the step of the card the site names", () => {
+    type Case = { prev: SimSnapshot[]; now: SimSnapshot; seed: string; real: string[] };
+    const cases = JSON.parse(readFileSync(new URL("./fixtures/replay-choices.json", import.meta.url), "utf8")) as Record<string, Case>;
+    const read = (c: Case) => {
+      const r = convertSimSnapshot(c.now, c.seed, c.prev);
+      if (!r.ok) throw new Error(r.reason);
+      return r;
+    };
+    // Evelyn Parker: "{Attack} Draw 1. Then … discard 1": the drawn card is the Peace Offering in your hand now,
+    // although the guessed list has no copy left.
+    const ev = read(cases.evelyn!);
+    const slug = (id: string) => getCatalog().engineCatalog.get(ev.state.G.cardIndex[id]!.definitionId)!.slug;
+    const discards = legalActions(ev.state, ev.viewer).flatMap((a) => ((a.args as { cardIds?: string[] } | undefined)?.cardIds ?? []).map(slug));
+    expect(discards.sort()).toEqual(cases.evelyn!.real.map((r) => /cardIds:\[([^@]+)@/.exec(r)![1]!).sort());
+    // Dying Night: V's Pistol ("{Attack} Decrease a Gig by up to 2") and Zetatech Faceplate ("adjust a Gig by up
+    // to 1") in one attack, both listing every Gig: the step is Dying Night's.
+    const dn = read(cases.dyingNight!);
+    const pc = dn.state.G.turnMetadata.pendingChoice as { payload?: { sourceCardId?: string; adjustGig?: { direction?: string; maxAmount?: number } } };
+    expect(dn.simIdOf.get(pc.payload!.sourceCardId!)).toBe((cases.dyingNight!.now.controls!.pending as SimPending).sourceCard!.id);
+    expect(pc.payload!.adjustGig).toMatchObject({ direction: "decrease", maxAmount: 2 });
+  }, 60_000);
 });
