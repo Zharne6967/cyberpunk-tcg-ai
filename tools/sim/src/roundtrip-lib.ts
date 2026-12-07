@@ -218,10 +218,11 @@ export function metaPool(): Deck[] {
  * adjust, a card to discard…), the site shows the choice and its source card; the extension replays the move
  * from the last Main Phase position and must reach the same choice with the same options.
  */
-export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { choices: number; problems: Map<string, { n: number; example: string }> } {
+export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { choices: number; rivalTurn: number; problems: Map<string, { n: number; example: string }> } {
   const dumped: Record<string, unknown> = {};
   ensureRegistry();
   let choices = 0;
+  let rivalTurn = 0;
   const problems = new Map<string, { n: number; example: string }>();
   const note = (kind: string, example: string) => {
     const cur = problems.get(kind) ?? { n: 0, example };
@@ -237,6 +238,11 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
     const decks = { p1: dA, p2: dB } as Record<string, Deck>;
     const firstOwner = new Map(Object.values(engine.getState().G.gigDice).map((d) => [d.id as string, d.ownerId as string]));
     let lastMain: { viewer: string; snap: SimSnapshot } | null = null;
+    // The same Main Phase position as the other player sees it (a choice of theirs in this turn starts there).
+    let lastRival: { viewer: string; snap: SimSnapshot } | null = null;
+    // Your React Step to the rival's attack, as the site shows it (your answer may open a choice: a Blocker's
+    // effect, a called Legend's, a Quick card's).
+    let lastDefense: { viewer: string; turn: number; snap: SimSnapshot } | null = null;
     for (let step = 0; step < 1500; step++) {
       const s = engine.getState();
       if (s.G.gameEnded) break;
@@ -245,8 +251,21 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
       const viewer = turn.pid as string;
       const pc = s.G.turnMetadata.pendingChoice as { type?: string; chooserId?: string; payload?: { sourceCardId?: string } } | undefined;
       const active = s.G.turnMetadata.activePlayerId as string;
-      if (s.G.gamePhase === "main" && !pc && !s.G.attackState && viewer === active) lastMain = { viewer, snap: toSimSnapshot(s, viewer, decks, firstOwner) };
-      else if (pc && pc.type !== "gainGig" && viewer === active && lastMain?.viewer === viewer && pc.payload?.sourceCardId && s.G.cardIndex[pc.payload.sourceCardId]) {
+      if (s.G.gamePhase === "main" && !pc && !s.G.attackState && viewer === active) {
+        lastMain = { viewer, snap: toSimSnapshot(s, viewer, decks, firstOwner) };
+        const other = Object.keys(s.G.players).find((p) => p !== viewer)!;
+        lastRival = { viewer: other, snap: toSimSnapshot(s, other, decks, firstOwner) };
+      } else if (!pc && s.G.attackState?.step === "react" && viewer !== active) {
+        const at = s.G.attackState;
+        const snap = toSimSnapshot(s, viewer, decks, firstOwner);
+        snap.game!.turnStep = "attack";
+        snap.controls = { pending: { type: "defense", stepLabel: "CHOOSE RESPONSE", actorId: "player1", prompt: "", sourceCard: null, options: [], attackContext: { attackerId: at.attackerId as string, attackerPlayerId: "player2", targetId: (at.defenderId as string | null) ?? null, targetType: at.defenderId ? "unit" : "player" } }, primaryActions: [] };
+        lastDefense = { viewer, turn: s.G.turnMetadata.turnNumber as number, snap };
+      } else if (pc && pc.type !== "gainGig" && (viewer === active ? lastMain?.viewer === viewer : lastRival?.viewer === viewer) && pc.payload?.sourceCardId && s.G.cardIndex[pc.payload.sourceCardId]) {
+        const defense = viewer !== active && lastDefense?.viewer === viewer && lastDefense.turn === s.G.turnMetadata.turnNumber ? [lastDefense.snap] : [];
+        const befores = viewer === active ? [lastMain!.snap] : [...defense, lastRival!.snap];
+        const before = befores[0]!;
+        const tag = viewer === active ? "" : "rival’s turn: ";
         const real = legalActions(s, turn.pid);
         if (real.length > 1) {
           choices++;
@@ -261,8 +280,9 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
           );
           snap.controls = { pending: { type: pc.type ?? "", stepLabel: pc.type ?? "", actorId: "player1", prompt: "", sourceCard: { id: src, cardId: sim(def(s, src).slug) }, options: labels, attackContext: null }, primaryActions: [] };
           if (s.G.attackState) snap.game!.turnStep = "attack";
-          const conv = convertSimSnapshot(snap, `ch-${g}-${step}`, [lastMain.snap]);
-          const what = `${pc.type} from ${def(s, src).slug}`;
+          const conv = convertSimSnapshot(snap, `ch-${g}-${step}`, befores);
+          const what = `${tag}${pc.type} from ${def(s, src).slug}`;
+          if (tag) rivalTurn++;
           const detail = () => ({
             real: real.map((a) => sig(s, a)),
             pending: s.G.turnMetadata.pendingChoice,
@@ -271,7 +291,7 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
           });
           if (!conv.ok) {
             note(`choice not read: ${what}`, `${what}: ${conv.reason}`);
-            if (dump && !dumped[`nr:${what}`]) dumped[`nr:${what}`] = { ...detail(), prev: lastMain.snap };
+            if (dump && !dumped[`nr:${what}`]) dumped[`nr:${what}`] = { ...detail(), prev: before };
           }
           else {
             const allowed = conv.only ? new Set(conv.only) : null;
@@ -283,7 +303,7 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
             );
             if (m.missing.length || m.extra.length) {
               note(`choice options differ: ${what}`, `${what}: real ${m.missing.slice(0, 3).join(" ")} | read ${m.extra.slice(0, 3).join(" ")}`);
-              if (dump && !dumped[`od:${what}`]) dumped[`od:${what}`] = { ...detail(), read: back.map((a) => sig(conv.state, a)), readPending: conv.state.G.turnMetadata.pendingChoice, prev: lastMain.snap, now: snap, seed: `ch-${g}-${step}` };
+              if (dump && !dumped[`od:${what}`]) dumped[`od:${what}`] = { ...detail(), read: back.map((a) => sig(conv.state, a)), readPending: conv.state.G.turnMetadata.pendingChoice, prev: before, now: snap, seed: `ch-${g}-${step}` };
             }
           }
         }
@@ -293,5 +313,5 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
     }
   }
   if (dump) writeFileSync(dump, JSON.stringify(dumped, null, 1));
-  return { choices, problems };
+  return { choices, rivalTurn, problems };
 }

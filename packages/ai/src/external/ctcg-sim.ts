@@ -265,7 +265,8 @@ function choiceState(now: SimSnapshot, pending: SimPending, previous: SimSnapsho
   if (replayed && (replayed.score >= 1 || replayed.final)) return replayed.conv;
   // A step of your attack the replay did not reach (several "when spent" effects, e.g. Arasaka Emergency
   // Radioport and Zetatech Faceplate on the attacker, then the Gig to steal): rebuilt from the table as it is now.
-  const inAttack = now.game?.turnStep === "attack" || /steal|trigger/i.test(pending.type ?? "") || !!pending.attackContext;
+  const myTurn = !now.game?.activePlayerId || now.game.activePlayerId === now.self?.playerId;
+  const inAttack = myTurn && (now.game?.turnStep === "attack" || /steal|trigger/i.test(pending.type ?? "") || !!pending.attackContext);
   const rebuilt = inAttack ? attackChoiceNow(now, pending, seed, sources) : null;
   if (rebuilt && (!replayed || rebuilt.score > replayed.score)) return rebuilt.conv;
   return replayed?.conv ?? null;
@@ -285,10 +286,51 @@ function replayChoice(now: SimSnapshot, pending: SimPending, previous: SimSnapsh
   let best: { conv: SimConversion; score: number } | null = null;
   for (const earlier of previous) {
     const prev = withLaterKnowledge(earlier, now);
-    const conv = convertSimSnapshot(prev, seed, [], undefined, sources);
+    // The rival's Main Phase (your choice comes from the rival's move, e.g. Live with the Aftermath: "Each player
+    // defeats one of their Units"): rebuilt with the rival to act, and the rival's moves are replayed.
+    const me = prev.self?.playerId;
+    const rivalSim = prev.game?.activePlayerId && prev.game.activePlayerId !== me && simDecision(prev).kind === "wait" ? prev.game.activePlayerId : undefined;
+    let playedSim: string[] = [];
+    if (rivalSim) {
+      // The rival's cards played since (hidden in its hand before): the card the choice comes from, and any card
+      // of the rival's the table shows now but not then (e.g. the Program that adjusted your Gig and so set off
+      // your Meredith Stout) — put into its hand.
+      const rp = prev.players?.[rivalSim];
+      const zonesOf = (p: SimPlayer | undefined) => [...(p?.hand ?? []), ...(p?.field ?? []), ...(p?.field ?? []).flatMap((c) => (c.attachments ?? []).filter((a): a is SimCard => typeof a === "object")), ...(p?.legends ?? []), ...(p?.trash ?? [])];
+      const had = new Set(zonesOf(rp).map((c) => c.id));
+      const np = now.players?.[rivalSim];
+      const played = [...(pending.sourceCard?.cardId && !had.has(source) ? [{ id: source, cardId: pending.sourceCard.cardId }] : []), ...zonesOf(np).filter((c) => c.id && c.cardId && !had.has(c.id) && c.id !== source && np?.hand?.every((h) => h.id !== c.id))];
+      playedSim = played.map((c) => c.id!);
+      if (rp?.hand && played.length) {
+        const hand = [...rp.hand];
+        for (const c of played) {
+          const i = hand.findIndex((h) => !h.cardId);
+          if (i < 0) break;
+          hand[i] = { id: c.id!, cardId: c.cardId!, zone: "hand" };
+        }
+        rp.hand = hand;
+      }
+    }
+    const conv = convertSimSnapshot(rivalSim ? { ...prev, controls: { pending: null, primaryActions: [] } } : prev, seed, [], rivalSim, sources);
     if (!conv.ok) continue;
     const engineId = [...conv.simIdOf].find(([, sim]) => sim === source)?.[0];
     if (!engineId) continue;
+    const actor = rivalSim ? createPlayerId("p2") : conv.viewer;
+    if (rivalSim) {
+      const all = legalActions(conv.state, actor);
+      // Its moves with the card the choice comes from, or with a card it played since, first.
+      const playedEngine = [...conv.simIdOf].filter(([, sim]) => playedSim.includes(sim)).map(([id]) => id);
+      const named = all.filter((x) => mentions(x, engineId) || playedEngine.some((id) => mentions(x, id)));
+      const others = all.filter((x) => !named.includes(x) && x.move !== "passPhase");
+      const found = reachChoice(conv.state, conv.viewer, named, engineId, pending, { actor }) ?? reachChoice(conv.state, conv.viewer, others, engineId, pending, { actor });
+      if (found) {
+        syncGigs(found.state, now, conv.viewer as string);
+        const c: SimConversion = { ok: true, state: found.state, viewer: conv.viewer, simIdOf: conv.simIdOf, ...(conv.notes ? { notes: conv.notes } : {}) };
+        if (found.score >= 1) return { conv: c, score: found.score };
+        if (!best || found.score > best.score) best = { conv: c, score: found.score };
+      }
+      continue;
+    }
     // Only the moves this choice belongs to: the target of your declared attack is one of that attacker's
     // attacks (not a Gear for it, which the hand may also hold); the host of a Gear is one of that Gear's plays.
     const all = legalActions(conv.state, conv.viewer);
@@ -425,8 +467,11 @@ function reachChoice(
   moves: Action[],
   sourceId: string,
   pending: SimPending,
-  /** maxDepth: how many of your earlier steps to answer; quietFirst: answers that change nothing first, and stop at a full match. */
-  how: { maxDepth?: number; quietFirst?: boolean } = {},
+  /**
+   * maxDepth: how many of your earlier steps to answer; quietFirst: answers that change nothing first, and stop at
+   * a full match; actor: who plays `moves` (the rival, when your choice comes from the rival's move).
+   */
+  how: { maxDepth?: number; quietFirst?: boolean; actor?: PlayerId } = {},
 ): { state: MatchState; score: number } | null {
   const labels = (pending.options ?? []).map(norm).filter(Boolean);
   const maxDepth = how.maxDepth ?? 3;
@@ -469,19 +514,41 @@ function reachChoice(
           if (depth < maxDepth && !(same && best && (best as { score: number }).score === 1)) for (const o of order.slice(0, 8)) follow(applyAction(s, viewer, o), depth + 1);
           return;
         }
+        // Your React Step to the rival's attack that opened this choice later (e.g. Rogue Amendiares: its Legend
+        // steals a Gig, a Rival discards 1): you let the attack through.
+        if (!pc && s.G.attackState && how.actor && how.actor !== viewer && options.length > 1) {
+          const through = options.find((o) => o.move === "passPhase") ?? options.find((o) => o.move === "resolveAttack");
+          if (!through) return;
+          s = applyAction(s, viewer, through);
+          continue;
+        }
         if (options.length !== 1 || (!s.G.attackState && !pc)) return;
         s = applyAction(s, turn.pid, options[0]!);
       } else {
         // A choice from the rival's card (Augmented Negotiators: "When this Unit uses {Blocker}, a Rival
         // discards 1"): the rival used that card; otherwise the rival let the attack through.
         const pass = options.find((o) => mentions(o, sourceId)) ?? options.find((o) => o.move === "passPhase") ?? options.find((o) => o.move === "resolveAttack") ?? options.find((o) => !PLAYS.has(o.move));
+        // The rival's own choices in its move (the site already made them; e.g. which Gig it adjusts decides
+        // whether your Meredith Stout triggers): the one naming the card, else each of a few.
+        if (s.G.turnMetadata.pendingChoice && (how.actor === turn.pid || s.G.attackState)) {
+          const named = options.find((o) => mentions(o, sourceId));
+          if (named || options.length === 1 || depth >= maxDepth) {
+            s = applyAction(s, turn.pid, named ?? options[0]!);
+            continue;
+          }
+          // One answer per thing it picks (each die, each card): the value matters less than which one.
+          const what = (o: Action) => { const g = (o.args ?? {}) as Record<string, unknown>; return JSON.stringify(g.dieId ?? g.targetIds ?? g.cardIds ?? g.cardId ?? g); };
+          const picks = options.filter((o, i) => options.findIndex((x) => what(x) === what(o)) === i);
+          for (const o of picks.slice(0, 8)) follow(applyAction(s, turn.pid, o), depth + 1);
+          return;
+        }
         if (!pass || !s.G.attackState) return;
         s = applyAction(s, turn.pid, pass);
       }
     }
   };
   for (const a of moves) {
-    follow(applyAction(start, viewer, a), 0);
+    follow(applyAction(start, how.actor ?? viewer, a), 0);
     if (best && (best as { score: number }).score === 1 && (!labels.length || how.quietFirst)) break;
   }
   const b = best as { state: MatchState; score: number } | null;
@@ -549,8 +616,15 @@ export function convertSimSnapshot(snap: SimSnapshot, seed = "ctcg-sim", previou
   if (decision.kind === "choice") {
     const pending = (typeof snap.controls?.pending === "object" ? snap.controls.pending : null) ?? {};
     const attack = pending.attackContext;
-    if (attack?.attackerId && attack.attackerPlayerId && attack.attackerPlayerId !== me)
+    if (attack?.attackerId && attack.attackerPlayerId && attack.attackerPlayerId !== me) {
+      // A card's choice during the rival's attack (La Llorona's "increase a Gig" after its {Blocker}, a called
+      // Legend's "choose one effect"): replayed from your React Step; the React Step itself is rebuilt directly.
+      if (pending.sourceCard?.id && !/defense/i.test(pending.type ?? "")) {
+        const replayed = choiceState(snap, pending, previous, seed, sources);
+        if (replayed) return replayed;
+      }
       return defenseState(snap, pending, attack.attackerPlayerId, seed, sources) ?? { ok: false, reason: `Your choice: ${decision.label}` };
+    }
     // After USE QUICK in the React Step the site asks which Quick card or ability ("PLAY DETONATE", "USE RIVER",
     // "BACK"), without the attack: the React Step before it is rebuilt and only its Quick plays are ranked.
     if (/quick/i.test(pending.type ?? "")) {

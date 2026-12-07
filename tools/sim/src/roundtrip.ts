@@ -22,7 +22,7 @@ for (const [k, v] of rows.slice(0, Number(args.examples ?? 30))) console.log(`${
        e.g. ${v.example.slice(0, 300)}`);
 const ch = choiceRoundtrip(mine ? [mine, ...metaPool()] : metaPool(), games, args["dump-choices"]);
 console.log(`
-Choices: ${ch.choices} read back.`);
+Choices: ${ch.choices} read back (${ch.rivalTurn} of them in the rival’s turn).`);
 const crow = [...ch.problems].sort((a, b) => b[1].n - a[1].n);
 if (!crow.length) console.log("No differences.");
 for (const [k, v] of crow.slice(0, 30)) console.log(`${String(v.n).padStart(5)}  ${k}

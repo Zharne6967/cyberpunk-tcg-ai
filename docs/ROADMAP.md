@@ -39,11 +39,22 @@ każdą dozwoloną parę w obu kierunkach (pierwsza kość kopiowana na drugą),
 testy w `vendor/` nie przechodzą (cr-setup: ukrywanie Legend w setupie z commita 7483258; Shattered Memories;
 trainGreedy — limit 10 s przy obciążonym CPU) — niezwiązane z wtyczką.
 
+Wieczór: **wybory w turze rywala** — roundtrip liczy je osobno (33 na 60 gier, wcześniej żaden nie był czytany),
+zapisuje React Step i fazę główną rywala jako snapshoty strony; `replayChoice` startuje też od fazy rywala
+(`activeSim`, karty zagrane od tamtej pory wstawione do jego zakrytej ręki, jego wybory rozgałęziane po jednym na
+kość/kartę), wybór z karty w trakcie ataku rywala najpierw przez odtworzenie z React Step. Wtyczka trzyma pozycje
+tylko bieżącej tury (także rywala). Roundtrip: 1114/1127 wyborów dokładnie (w turze rywala 22/33 → zostały Meredith
+Stout 4, Rogue Amendiares 3, La Llorona 1). Płatność: warianty w korzeniu osłabiały bota (bench 28/64 = 43,8%),
+więc Coach szuka głównego ruchu bez nich, a potem osobno (`rootActions`, ≤2 s) którymi Legendami zapłacić.
+Audyt Coacha (12 gier, 72 pozycje): 0 bezsensownych porad, shortSearch 3/72 (wcześniej 31/360).
+**Self-play** 1200 gier z obecną metą i talią Johnny Royce River: walidacja krzyżowa log loss 0,5360 vs 0,5391
+(trafność 70,6% vs 69,6%); `selfplay.ts` odkłada teraz gry po skrócie numeru (podział `game % 5` pokrywał się
+z parami talii i dawał stronniczy wynik). Bramka 1: 69/128 = 53,9% (przedział 45–62%).
+
 Zostało:
-1. **Self-play z obecną metą** — `pnpm selfplay --games 1200 --meta --deck docs/ratings/johnny-royce-river.txt
-   --samples tools/sim/selfplay-2.json`, potem bramka i podmiana `eval-model.json` tylko, gdy kandydat wygrywa.
-2. Pojedyncze różnice wyborów: Zetatech Faceplate (2), 6th Street Recruits, MaxTac, V: Streetkid, Hanako (po 1).
-3. Wybory z kart rywala w jego turze (np. jego Detonate) — nadal tylko „Your choice: …”.
+1. Druga bramka nowego modelu (128 gier, ziarno gate3) — wdrożyć, jeśli łącznie wyraźnie > 50%.
+2. Pojedyncze różnice wyborów: Meredith Stout (zagranie rywala z nieznanej karty), Rogue, Zetatech Faceplate (2),
+   6th Street Recruits, MaxTac, V: Streetkid, Hanako (Gigi obu graczy o tych samych wartościach).
 
 ## Meta z raportów cyberpunk-tcg-sim.online + wtyczka 0.1.7 (2026-12-06)
 Symulator publikuje własne raporty mety (https://cyberpunk-tcg-sim.online/meta): tygodniowy przegląd wszystkich

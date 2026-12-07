@@ -8,11 +8,12 @@ describe("the extension reads the table right (positions written as the site sho
     expect([...problems].map(([k, v]) => `${v.n}× ${k}: ${v.example}`)).toEqual([]);
   }, 180_000);
 
-  it("reaches the same choice with the same options for most choices from your own moves", () => {
-    const { choices, problems } = choiceRoundtrip(metaPool(), 8);
+  it("reaches the same choice with the same options, in your turn and in the rival’s", () => {
+    const { choices, rivalTurn, problems } = choiceRoundtrip(metaPool(), 8);
     const wrong = [...problems.values()].reduce((n, v) => n + v.n, 0);
     expect(choices).toBeGreaterThan(40);
-    // 2026-12-07: 56 of 730 still differ (hidden information such as a looked-at face-down Legend, Gig pairs).
-    expect(wrong / choices).toBeLessThan(0.15);
+    expect(rivalTurn).toBeGreaterThan(0);
+    // 2026-12-07, 60 games: 13 of 1127 differ (hidden cards in the rival’s hand, Gigs both players hold alike).
+    expect(wrong / choices).toBeLessThan(0.05);
   }, 300_000);
 });

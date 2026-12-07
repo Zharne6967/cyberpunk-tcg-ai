@@ -70,7 +70,8 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   („Rival Gig area” albo Jednostka), który Gig ukraść. Wtyczka odtwarza w naszym silniku Twój ostatni ruch z Main
   Phase, który do tego wyboru doprowadził, i liczy każdą opcję. Strona dzieli niektóre wybory na kroki (np. Gig →
   PLUS/MINUS → ile) — podpowiedź opisuje cały wybór naraz (np. „Adjust: D4 (4) → 3”).
-- Wybory, których nie da się tak odtworzyć (np. efekt karty rywala), nadal tylko opisuje:
+- Wybory w turze rywala (po Twojej odpowiedzi na atak albo z jego zagrania) odtwarza z pozycji tej tury; te, których
+  nie da się odtworzyć (karta z zakrytej ręki rywala, o której nic nie wiadomo), nadal tylko opisuje:
   „Your choice: …” albo „Rival is choosing”.
 - Nie czyta jeszcze efektów „do końca tury” z kart programów — wtedy podpowiedź jest przybliżona.
 - 0.1.12: **więcej mocy** — do 16 rdzeni, czasy 2 / 4 / 10 / 20 s (nowa opcja Max). **Płatność**: niebieska ramka
@@ -85,7 +86,12 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   MaxTac Squadron na końcu tury (którą Legendę przygotować). Padre: Man of the Cross i Peace Offering: Coach liczy
   każdą parę Gigów w obu kierunkach („Set: D6 (3) → 5” — który Gig ustawić i na jaką wartość; wcześniej część par
   w ogóle nie była brana pod uwagę). Gear na odkrytej Legendzie (np. Mantis Blades na Johnnym) liczy się też jako
-  karta pokazana przez rywala. Z 1094 wyborów w testach 1079 dokładnie jak w grze (było 1020).
+  karta pokazana przez rywala. **Wybory w turze rywala**: po Twojej odpowiedzi na jego atak (blok La Llorona →
+  „increase a Gig”, Call Legendy w React Step → „choose one effect”, karta Quick) i z jego zagrań (np. Live with the
+  Aftermath: którą swoją Jednostkę pokonujesz) — Coach odtwarza je z zapamiętanej pozycji tej tury. Z 1127 wyborów
+  w testach (33 w turze rywala) 1114 dokładnie jak w grze (wcześniej 1020 z 1094, a w turze rywala żaden).
+  Którymi Legendami zapłacić, Coach liczy osobno po wyborze ruchu (jako opcje głównego przeszukiwania rozmywały
+  je: bot z nimi wygrywał 28/64 = 43,8%).
 - 0.1.11: Gear na Legendzie w strefie Legend tylko, gdy jego tekst coś tam daje (Radioport, Zetatech Faceplate) —
   także na Legendzie z Go Solo (np. „Mantis Blades → Royce” w 1. turze już się nie pojawi).
 - 0.1.11: **podświetlanie na planszy** — zielona ramka na karcie, którą masz zagrać / sprzedać / którą atakujesz,

@@ -258,10 +258,15 @@ function start(): void {
     // Your React Step to a rival attack too: its next steps (which Quick card, then that card's choice, e.g.
     // Detonate's Gear) are rebuilt from it.
     const reactStep = decision.kind === "choice" && pend?.type === "defense" && !!pend.attackContext?.attackerId;
-    if (decision.kind === "main" || decision.kind === "start" || reactStep) history = [snapshot, ...history.filter((h) => h !== snapshot)].slice(0, 4);
-    // Kept through the rival's answers in your own turn (e.g. its response to your attack, before you pick the
-    // Gig to steal): a later choice of that move is replayed from your Main Phase. A new turn starts afresh.
-    else if (decision.kind !== "choice" && !(decision.kind === "wait" && snapshot.game?.activePlayerId === snapshot.self?.playerId)) history = [];
+    // And the rival's turn as you see it: a choice of yours from the rival's move (e.g. Live with the Aftermath)
+    // is replayed from the rival's position before it.
+    const rivalTurn = decision.kind === "wait" && !!snapshot.game?.activePlayerId && snapshot.game.activePlayerId !== snapshot.self?.playerId;
+    // Only this turn's positions (kept through the rival's answers in your own turn, e.g. its response to your
+    // attack before you pick the Gig to steal): a new turn starts afresh.
+    const turnNo = snapshot.game?.turnNumber;
+    const activeNow = snapshot.game?.activePlayerId;
+    history = history.filter((h) => h.game?.turnNumber === turnNo && h.game?.activePlayerId === activeNow);
+    if (decision.kind === "main" || decision.kind === "start" || reactStep || rivalTurn) history = [snapshot, ...history.filter((h) => h !== snapshot)].slice(0, 6);
     if (decision.kind === "wait") {
       wanted = "";
       view = { kind: "waiting", text: decision.reason };
