@@ -177,11 +177,25 @@ export function siteButton(move: string, label: string, pending: SimPending | nu
       return (slot ? find((o) => o === `CALL L${slot}`) : null) ?? (name ? find((o) => o.includes(nameOf(name))) : null);
     }
     case "playCard":
-    case "activateAbility":
-      return pending?.type === "defense" ? find((o) => o.includes("QUICK")) : null;
+    case "activateAbility": {
+      if (pending?.type === "defense") return find((o) => o.includes("QUICK"));
+      if (!/quick/i.test(pending?.type ?? "")) return null;
+      // Which Quick card or ability: "PLAY DETONATE", "USE RIVER" (the site shortens the name).
+      const name = nameOf(label.split(":").slice(1).join(":") || label);
+      const verb = move === "playCard" ? "PLAY" : "USE";
+      const named = (o: string) => {
+        const rest = o.replace(/^(PLAY|USE)\s+/, "");
+        return rest.length > 0 && (o.includes(name) || name.startsWith(rest));
+      };
+      return find((o) => o.startsWith(verb) && named(o)) ?? find((o) => /^(PLAY|USE)\s/.test(o) && named(o));
+    }
     case "resolveStealGigs": {
-      const m = /(D\d+)\s*\((\d+)\)/i.exec(label);
-      return m ? find((o) => o.includes(m[1]!.toUpperCase()) && o.split(" ").includes(m[2]!)) : null;
+      // Several Gigs in one move ("Steal: D8 (2), D10 (10)"): the site takes them one by one — the first still offered.
+      for (const m of label.matchAll(/(D\d+)\s*\((\d+)\)/gi)) {
+        const o = find((x) => x.includes(m[1]!.toUpperCase()) && x.split(" ").includes(m[2]!));
+        if (o) return o;
+      }
+      return null;
     }
     case "resolveAdjustGig": {
       if (label === "No adjustment") return find((o) => /SKIP|DECLINE|NO |DONE|ZERO|^0$/.test(o));
@@ -195,9 +209,19 @@ export function siteButton(move: string, label: string, pending: SimPending | nu
       );
     }
     default: {
-      // Anything else: an option the label names (a card, a die).
       const l = norm(label);
-      return opts.filter((o) => norm(o).length > 1 && l.includes(norm(o))).sort((a, b) => b.length - a.length)[0] ?? null;
+      // A face-down Legend by its place ("LOOK AT L2"); a choice to Call it or keep it face-down.
+      const slot = /FACE DOWN LEGEND (\d)/.exec(l)?.[1];
+      const callOrKeep = opts.some((o) => /\bKEEP\b/.test(norm(o))) && opts.some((o) => /\bCALL\b/.test(norm(o)));
+      if (callOrKeep) return /^(DECLINE|CHOOSE NONE|NO|SKIP)\b/.test(l) ? find((o) => o.includes("KEEP")) : slot || /LEGEND/.test(l) ? find((o) => o.includes("CALL")) : null;
+      if (slot) return find((o) => o.split(" ").includes(`L${slot}`));
+      if (/^(DECLINE|CHOOSE NONE)$/.test(l)) return find((o) => /^(SKIP|DECLINE|NO|DONE|PASS|KEEP)\b/.test(o));
+      // Anything else: an option the label names (a card, a die).
+      const named = opts.filter((o) => norm(o).length > 1 && l.includes(norm(o))).sort((a, b) => b.length - a.length)[0];
+      if (named) return named;
+      // An option naming the card after a verb ("DEFEAT Satori: Sword of Saburo" for the move "Satori").
+      const card = nameOf(label);
+      return card.length > 2 ? (opts.find((o) => nameOf(o.trim().replace(/^[A-Za-z]+\s+/, "")) === card) ?? null) : null;
     }
   }
 }

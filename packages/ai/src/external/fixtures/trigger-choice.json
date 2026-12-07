@@ -1,0 +1,738 @@
+{
+ "room": {
+  "activeMatchStage": "player_turn",
+  "allowWildDecks": false,
+  "canConfigureUnlimitedUndo": false,
+  "canConfigureWildDecks": false,
+  "canReadyForRematch": false,
+  "canSelectLobbyDeck": false,
+  "canStartMatch": false,
+  "canUnreadyForRematch": false,
+  "fullSpectatingRequiresApproval": true,
+  "interactionsLocked": false,
+  "isPublicLobby": false,
+  "isQuickPlayRoom": false,
+  "isTestHarness": false,
+  "joinCode": "5EGPS7",
+  "matchCategory": "private",
+  "matchId": "07df29f7-db38-4366-9491-86040fdfe25b",
+  "mode": "network",
+  "organizerFullViewAllowed": false,
+  "phase": "in_match",
+  "playerInactivity": null,
+  "preRelease": null,
+  "preparation": null,
+  "publicSpectatingAllowed": false,
+  "ranked": null,
+  "roomId": "0YeFg5Gbh",
+  "spectatingAllowed": true,
+  "tournament": null,
+  "unlimitedUndoEnabled": false,
+  "waitingForRematchReady": false,
+  "deckSelections": {
+   "player1": {
+    "deckLegendIds": [
+     "johnny_silverhand_rocking_renegade",
+     "river_ward_detective_on_the_hunt",
+     "royce_psycho_on_the_edge"
+    ],
+    "deckCardQuantities": {
+     "animals_wrecker": 2,
+     "arasaka_emergency_radioport": 3,
+     "augmented_negotiators": 2,
+     "carnage_at_the_colosseum": 3,
+     "deadman_transmitter": 1,
+     "detonate": 2,
+     "industrial_assembly": 3,
+     "johnny_silverhand_never_stop_fighting": 3,
+     "kerry_eurodyne_the_last_rockerboy": 2,
+     "mandibular_upgrade": 3,
+     "mantis_blades": 3,
+     "meredith_stout_stone_cold_corpo": 2,
+     "rockn_rockerboy": 2,
+     "satori_sword_of_saburo": 3,
+     "secondhand_bombus": 2,
+     "yorinobu_arasaka_steel_dragon": 2,
+     "zetatech_faceplate": 3
+    }
+   },
+   "player2": {
+    "deckLegendIds": null,
+    "deckCardQuantities": null
+   }
+  }
+ },
+ "self": {
+  "playerId": "player1",
+  "role": "player",
+  "isSpectator": false
+ },
+ "game": {
+  "activePlayerId": "player1",
+  "activePlayerLabel": "Runner50437",
+  "callLegendCost": 1,
+  "firstPlayerId": "player2",
+  "firstPlayerLabel": "Runner47172",
+  "overtime": false,
+  "playerOrder": [
+   "player2",
+   "player1"
+  ],
+  "prompt": "Runner50437 is choosing a trigger.",
+  "roundNumber": 3,
+  "setupPlayerId": null,
+  "setupPlayerLabel": null,
+  "stage": "player_turn",
+  "stageLabel": "Cyberpunk Match",
+  "turnNumber": 6,
+  "turnOrderChoiceTimeoutMs": null,
+  "turnOrderChooserLabel": "Runner47172",
+  "turnOrderChooserPlayerId": "player2",
+  "turnStep": "attack",
+  "turnStepLabel": "Main Phase",
+  "winnerId": null,
+  "winnerLabel": null
+ },
+ "players": {
+  "player1": {
+   "calledLegendThisTurn": false,
+   "deck": [],
+   "deckCardCount": 41,
+   "deckCount": 30,
+   "deckName": "Johnny Royce River",
+   "dicePool": [
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "08058f01-ef79-479a-9d54-ecbf6e2a5fe8",
+     "label": "d4",
+     "sides": 4
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "fc9ac45e-2191-41ea-b1c4-3e9a3fcc2933",
+     "label": "d6",
+     "sides": 6
+    },
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "561db61c-fbca-4a9c-97b8-fe17911be079",
+     "label": "d8",
+     "sides": 8
+    },
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "7f5fe3cb-f478-46cd-bf26-b24161bbc0b0",
+     "label": "d10",
+     "sides": 10
+    },
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "ad05f435-dbcf-4bf8-bee6-6822b902e467",
+     "label": "d12",
+     "sides": 12
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "5d002fb3-3a0a-4c46-bade-6c6dfaabd517",
+     "label": "d20",
+     "sides": 20
+    }
+   ],
+   "eddies": [
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "3f9062b6-72f5-4198-8c5f-fcc8cc88a125",
+     "knownLocation": false,
+     "label": "Eddie 1",
+     "ownerId": "player1",
+     "slotIndex": null,
+     "zone": "eddies"
+    },
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "42ab9c8e-a932-4e09-af71-4853927b9252",
+     "knownLocation": false,
+     "label": "Eddie 2",
+     "ownerId": "player1",
+     "slotIndex": null,
+     "zone": "eddies"
+    }
+   ],
+   "field": [
+    {
+     "attachmentCount": 4,
+     "attachments": [
+      {
+       "attachmentCount": 0,
+       "attachments": [],
+       "attackPower": 2,
+       "basePower": 2,
+       "canBeSold": true,
+       "canDeclareAttackThisTurn": false,
+       "cardId": "arasaka_emergency_radioport",
+       "color": "Red",
+       "cost": 2,
+       "exhausted": false,
+       "faceDown": false,
+       "id": "9e2344b4-ae7a-4e7b-a68f-2601006ea073",
+       "keywords": [],
+       "name": "Arasaka Emergency Radioport",
+       "ownerId": "player1",
+       "playCost": null,
+       "power": 2,
+       "slotIndex": null,
+       "type": "Gear",
+       "zone": "attachment"
+      },
+      {
+       "attachmentCount": 0,
+       "attachments": [],
+       "attackPower": 2,
+       "basePower": 2,
+       "canBeSold": true,
+       "canDeclareAttackThisTurn": false,
+       "cardId": "satori_sword_of_saburo",
+       "color": "Red",
+       "cost": 2,
+       "exhausted": false,
+       "faceDown": false,
+       "id": "7abce0fc-f153-4957-a052-c8e96c163ad4",
+       "keywords": [],
+       "name": "Satori: Sword of Saburo",
+       "ownerId": "player1",
+       "playCost": null,
+       "power": 2,
+       "slotIndex": null,
+       "type": "Gear",
+       "zone": "attachment"
+      },
+      {
+       "attachmentCount": 0,
+       "attachments": [],
+       "attackPower": 0,
+       "basePower": 0,
+       "canBeSold": true,
+       "canDeclareAttackThisTurn": false,
+       "cardId": "mandibular_upgrade",
+       "color": "Yellow",
+       "cost": 1,
+       "exhausted": false,
+       "faceDown": false,
+       "id": "ec952ee4-399d-49d8-ae1b-16b16b81fa09",
+       "keywords": [],
+       "name": "Mandibular Upgrade",
+       "ownerId": "player1",
+       "playCost": null,
+       "power": 0,
+       "slotIndex": null,
+       "type": "Gear",
+       "zone": "attachment"
+      },
+      {
+       "attachmentCount": 0,
+       "attachments": [],
+       "attackPower": 2,
+       "basePower": 2,
+       "canBeSold": true,
+       "canDeclareAttackThisTurn": false,
+       "cardId": "zetatech_faceplate",
+       "color": "Yellow",
+       "cost": 2,
+       "exhausted": false,
+       "faceDown": false,
+       "id": "9cb26cd0-8424-451e-8ad7-cd583efa51bc",
+       "keywords": [],
+       "name": "Zetatech Faceplate",
+       "ownerId": "player1",
+       "playCost": null,
+       "power": 2,
+       "slotIndex": null,
+       "type": "Gear",
+       "zone": "attachment"
+      }
+     ],
+     "attackPower": 11,
+     "basePower": 5,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "kerry_eurodyne_the_last_rockerboy",
+     "color": "Red",
+     "cost": 4,
+     "effects": [
+      "spent",
+      "power",
+      "power",
+      "power"
+     ],
+     "exhausted": true,
+     "faceDown": false,
+     "id": "d51a23c5-c2c1-4111-b550-53ba683ec8f9",
+     "keywords": [],
+     "name": "Kerry Eurodyne: The Last Rockerboy",
+     "ownerId": "player1",
+     "playCost": null,
+     "power": 11,
+     "slotIndex": 0,
+     "type": "Unit",
+     "zone": "field"
+    }
+   ],
+   "gigDice": [
+    {
+     "id": "b485aac2-1494-418a-adad-68daaed52806",
+     "label": "d8",
+     "originalOwnerId": "player1",
+     "sides": 8,
+     "value": 3
+    },
+    {
+     "id": "263efbfa-eca0-40a7-8cfb-030c1b48ede5",
+     "label": "d12",
+     "originalOwnerId": "player1",
+     "sides": 12,
+     "value": 9
+    },
+    {
+     "id": "8969d33f-266f-45ee-9d6d-e86f5cd64445",
+     "label": "d4",
+     "originalOwnerId": "player2",
+     "sides": 4,
+     "value": 4
+    },
+    {
+     "id": "214e4a40-eb7e-4492-99aa-7c4aa0979a91",
+     "label": "d10",
+     "originalOwnerId": "player1",
+     "sides": 10,
+     "value": 8
+    }
+   ],
+   "hand": [
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "carnage_at_the_colosseum",
+     "color": "Red",
+     "cost": 6,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "e42e823c-ca21-46f5-b535-47da1e154a15",
+     "keywords": [],
+     "name": "Carnage at the Colosseum",
+     "ownerId": "player1",
+     "playCost": 4,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Program",
+     "zone": "hand"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": 0,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "secondhand_bombus",
+     "color": "Yellow",
+     "cost": 2,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "36c44a96-3263-442e-a84f-4b12425a34e4",
+     "keywords": [],
+     "name": "Secondhand Bombus",
+     "ownerId": "player1",
+     "playCost": 2,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Unit",
+     "zone": "hand"
+    }
+   ],
+   "handCount": 2,
+   "hasMulliganed": false,
+   "hasSelectedDeck": true,
+   "id": "player1",
+   "label": "Runner50437",
+   "legends": [
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "91eb3341-c5ce-441e-9e92-b93e5fa218c6",
+     "knownLocation": true,
+     "label": "Legend 1",
+     "ownerId": "player1",
+     "slotIndex": 0,
+     "zone": "legend"
+    },
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "00d6c684-4ff1-45e5-b5d9-0c228ec867e1",
+     "knownLocation": false,
+     "label": "Legend 2",
+     "ownerId": "player1",
+     "slotIndex": 1,
+     "zone": "legend"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "8c4a0e8c-635c-4cd6-a5db-2e3db0b8ebd1",
+     "knownLocation": false,
+     "label": "Legend 3",
+     "ownerId": "player1",
+     "slotIndex": 2,
+     "zone": "legend"
+    }
+   ],
+   "openingHandLocked": true,
+   "soldCardThisTurn": false,
+   "streetCred": 24,
+   "trash": [
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "industrial_assembly",
+     "color": "Red",
+     "cost": 1,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "5be13062-443c-48af-ab68-047375c36af9",
+     "keywords": [],
+     "name": "Industrial Assembly",
+     "ownerId": "player1",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Program",
+     "zone": "trash"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "industrial_assembly",
+     "color": "Red",
+     "cost": 1,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "9b23c881-912b-4b89-ab61-491087169463",
+     "keywords": [],
+     "name": "Industrial Assembly",
+     "ownerId": "player1",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Program",
+     "zone": "trash"
+    }
+   ]
+  },
+  "player2": {
+   "calledLegendThisTurn": false,
+   "deck": [],
+   "deckCardCount": null,
+   "deckCount": 31,
+   "deckName": null,
+   "dicePool": [
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "8731ec32-b80c-48c9-a86e-0dfe104b79ef",
+     "label": "d4",
+     "sides": 4
+    },
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "d7dc85d5-62d4-48bd-871f-2ad7e2c023a6",
+     "label": "d6",
+     "sides": 6
+    },
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "ff5a588c-cc5f-415f-abbf-2bf9a1c59422",
+     "label": "d8",
+     "sides": 8
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "5b126578-2523-4c09-941a-449a7ea3ef02",
+     "label": "d10",
+     "sides": 10
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "008a2db1-d3cc-49e0-907e-b35afa756fdc",
+     "label": "d12",
+     "sides": 12
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "dbd73741-43d5-4d58-ad1a-382073a742f5",
+     "label": "d20",
+     "sides": 20
+    }
+   ],
+   "eddies": [],
+   "field": [],
+   "gigDice": [
+    {
+     "id": "4dd7a71c-1d88-4d72-b9da-96032d512f60",
+     "label": "d6",
+     "originalOwnerId": "player2",
+     "sides": 6,
+     "value": 3
+    },
+    {
+     "id": "fde9283a-d516-4e57-99b4-81dcd39089c0",
+     "label": "d8",
+     "originalOwnerId": "player2",
+     "sides": 8,
+     "value": 7
+    }
+   ],
+   "hand": [
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:0",
+     "knownLocation": false,
+     "label": "Card 1",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:1",
+     "knownLocation": false,
+     "label": "Card 2",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:2",
+     "knownLocation": false,
+     "label": "Card 3",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:3",
+     "knownLocation": false,
+     "label": "Card 4",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:4",
+     "knownLocation": false,
+     "label": "Card 5",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    }
+   ],
+   "handCount": 5,
+   "hasMulliganed": false,
+   "hasSelectedDeck": true,
+   "id": "player2",
+   "label": "Runner47172",
+   "legends": [
+    {
+     "attachmentCount": 1,
+     "attachments": [
+      {
+       "attachmentCount": 0,
+       "attachments": [],
+       "attackPower": 2,
+       "basePower": 2,
+       "canBeSold": true,
+       "canDeclareAttackThisTurn": false,
+       "cardId": "mantis_blades",
+       "color": "Red",
+       "cost": 1,
+       "exhausted": false,
+       "faceDown": false,
+       "id": "2fac17cb-94a7-4eba-ae60-391a2a659577",
+       "keywords": [],
+       "name": "Mantis Blades",
+       "ownerId": "player2",
+       "playCost": null,
+       "power": 2,
+       "slotIndex": null,
+       "type": "Gear",
+       "zone": "attachment"
+      }
+     ],
+     "attackPower": 2,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "padre_man_of_the_cross",
+     "color": "Green",
+     "cost": "-",
+     "effects": [
+      "spent",
+      "power"
+     ],
+     "exhausted": true,
+     "faceDown": false,
+     "id": "e11027cf-81b3-41bd-a773-ace5f38ad35d",
+     "keywords": [],
+     "name": "Padre: Man of the Cross",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 2,
+     "slotIndex": 0,
+     "type": "Legend",
+     "zone": "legend"
+    },
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "player2:legend:hidden:1",
+     "knownLocation": false,
+     "label": "Legend 2",
+     "ownerId": "player2",
+     "slotIndex": 1,
+     "zone": "legend"
+    },
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "player2:legend:hidden:2",
+     "knownLocation": false,
+     "label": "Legend 3",
+     "ownerId": "player2",
+     "slotIndex": 2,
+     "zone": "legend"
+    }
+   ],
+   "openingHandLocked": true,
+   "soldCardThisTurn": false,
+   "streetCred": 10,
+   "trash": [
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "peace_offering",
+     "color": "Green",
+     "cost": 1,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "a1398794-edf2-4189-865b-d6119eed5247",
+     "keywords": [],
+     "name": "Peace Offering",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Program",
+     "zone": "trash"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "bonnie_and_clyde",
+     "color": "Red",
+     "cost": 3,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "fd8ba252-9427-4040-984c-814388a7785f",
+     "keywords": [],
+     "name": "Bonnie and Clyde",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Program",
+     "zone": "trash"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "industrial_assembly",
+     "color": "Red",
+     "cost": 1,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "4e6819cb-5ab9-4c67-abe3-156a5d102db4",
+     "keywords": [],
+     "name": "Industrial Assembly",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Program",
+     "zone": "trash"
+    }
+   ]
+  }
+ },
+ "controls": {
+  "pending": {
+   "type": "trigger_choice",
+   "stepLabel": "CHOOSE TRIGGER",
+   "actorId": "player1",
+   "prompt": "Runner50437: choose which rested-card or ATTACK effect to resolve first, or skip the remaining effects.",
+   "sourceCard": null,
+   "options": [
+    "ARASAKA EMERGENCY RADIOPORT",
+    "ZETATECH FACEPLATE"
+   ],
+   "attackContext": null
+  },
+  "primaryActions": [],
+  "canChooseTurnOrder": false,
+  "canKeepOpeningHand": false,
+  "canMulligan": false
+ }
+}

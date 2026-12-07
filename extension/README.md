@@ -36,11 +36,11 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   Regulamin strony zabrania pomocy z zewnątrz w meczach, które się liczą („cheats … to manipulate matches,
   rankings … or tournament results”), a gra z obcymi przeciwnikami ma być uczciwa.
 
-## Przycisk wtyczki (wersja 0.1.11)
+## Przycisk wtyczki (wersja 0.1.12)
 - **Coach** — włącz / wyłącz; **Always show details** — szczegóły zawsze rozwinięte.
-- **Thinking time** — ile Coach myśli nad decyzją: Fast 1,5 s, Normal 3 s, Deep 8 s. Liczy na kilku rdzeniach
-  procesora naraz (do 8; ukryta strona wtyczki z Web Workerami), więc w 3 s robi kilka razy więcej symulacji niż
-  wcześniej w 2,5 s na jednym rdzeniu.
+- **Thinking time** — ile Coach myśli nad decyzją: Fast 2 s, Normal 4 s, Deep 10 s, Max 20 s. Liczy na wszystkich
+  rdzeniach procesora poza dwoma (do 16; ukryta strona wtyczki z Web Workerami). Gdy liczenie się zatnie, po
+  czasie wraca krótka podpowiedź z jednego rdzenia zamiast wiecznego „Thinking…”.
 - **YOUR DECK** — wklej swoją listę (tekst z deck buildera, także z nagłówkami `// Units (17)`, `// Sideboard (7)`)
   i kliknij **Save deck**. Coach gra nią, gdy strona nie pokazuje Twojej listy; pod spodem widać, co przeczytał
   („Johnny Royce River: 3 Legends, 41 cards, sideboard 7”) albo nieznane nazwy kart.
@@ -50,7 +50,7 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
   i kartami, które rywal już pokazał, i z największym udziałem w grach. W szczegółach okienka widać, którą listę
   przyjął („Rival's list is hidden: the likeliest meta list, …”).
 
-## Okienko (wersja 0.1.11)
+## Okienko (wersja 0.1.12)
 - **▶ co zrobić**: przy wyborze na stronie — dokładnie który przycisk kliknąć („Click CALL L1”, „Click TAKE D4 3”,
   „Click MINUS”, „Click KEEP”), pod spodem ten ruch w oficjalnych terminach; w Main Phase — ruch (np. „Play a Card: …”).
 - **dlaczego**: najwyraźniejsza różnica na stole do Twojej następnej tury względem drugiej opcji (np. „+ Rival's Gigs:
@@ -59,7 +59,7 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Klik w okienko (albo w przycisku wtyczki **Always show details**): plan krok po kroku, wszystkie powody, inne
   opcje z szansami i ich przyciskami, liczba symulacji.
 
-## Co umie (wersja 0.1.11)
+## Co umie (wersja 0.1.12)
 - **React Step**: gdy rywal atakuje — blok ([BLOCKER]), Call a Legend, karta Quick albo PASS; Coach odtwarza atak
   rywala w naszym silniku i liczy każdą odpowiedź.
 - **Kto zaczyna** („Go first” / „Go second”) i **ręka startowa** („Keep” / „Mulligan”): każda opcja z szansą na
@@ -73,6 +73,19 @@ Kliknij ikonę wtyczki (na stronie gry). Okienko pokazuje:
 - Wybory, których nie da się tak odtworzyć (np. efekt karty rywala), nadal tylko opisuje:
   „Your choice: …” albo „Rival is choosing”.
 - Nie czyta jeszcze efektów „do końca tury” z kart programów — wtedy podpowiedź jest przybliżona.
+- 0.1.12: **więcej mocy** — do 16 rdzeni, czasy 2 / 4 / 10 / 20 s (nowa opcja Max). **Płatność**: niebieska ramka
+  na Legendach i Eddies do wydania; gdy można zapłacić różnymi Legendami, Coach liczy każdy wariant i mówi którym
+  („Pay: …”). Poprawki z gier testowych na dwóch przeglądarkach w prywatnym pokoju: kradzież Gigów po „RIVAL GIGS”
+  (także kilka Gigów po kolei), React Step, gdy strona oznacza atakującego jako zużytego, jedna opcja → „Click PASS”
+  / „Click RIVAL GIGS”, CHOOSE TRIGGER (który efekt najpierw), kroki Radioport („LOOK AT L2”, „CALL FOR FREE” /
+  „KEEP FACE-DOWN”) i Zetatech Faceplate, bez zawieszonego „Thinking…”. Lista talii z wtyczki wkleja się wprost do
+  importu strony. W prywatnym pokoju strona ukrywa listę rywala — Coach zgaduje ją z mety i poprawia, gdy rywal
+  pokazuje karty. Po „USE QUICK” w React Step: który Quick („Click PLAY DETONATE”, „Click USE RIVER”), potem wybór
+  tej karty (Detonate: „Click DEFEAT Mantis Blades”). Wybór po bloku Augmented Negotiators (którą kartę odrzucasz),
+  MaxTac Squadron na końcu tury (którą Legendę przygotować). Padre: Man of the Cross i Peace Offering: Coach liczy
+  każdą parę Gigów w obu kierunkach („Set: D6 (3) → 5” — który Gig ustawić i na jaką wartość; wcześniej część par
+  w ogóle nie była brana pod uwagę). Gear na odkrytej Legendzie (np. Mantis Blades na Johnnym) liczy się też jako
+  karta pokazana przez rywala. Z 1094 wyborów w testach 1079 dokładnie jak w grze (było 1020).
 - 0.1.11: Gear na Legendzie w strefie Legend tylko, gdy jego tekst coś tam daje (Radioport, Zetatech Faceplate) —
   także na Legendzie z Go Solo (np. „Mantis Blades → Royce” w 1. turze już się nie pojawi).
 - 0.1.11: **podświetlanie na planszy** — zielona ramka na karcie, którą masz zagrać / sprzedać / którą atakujesz,

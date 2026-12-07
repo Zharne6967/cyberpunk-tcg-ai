@@ -14,8 +14,10 @@ interface Move {
   pay?: string;
 }
 interface Highlight {
-  cards: { id: string; role: "main" | "target" }[];
+  cards: { id: string; role: "main" | "target" | "pay" }[];
   dice: { label: string; value: number | null; mine: boolean }[];
+  /** Ready Eddies to spend (any of them: Eddies are alike). */
+  eddies?: number;
 }
 interface Advice {
   moves: Move[];
@@ -91,6 +93,7 @@ function start(): void {
     const p = typeof pending === "object" && pending ? (pending as SimPending) : null;
     if (m.move && SETUP[m.move]) return SETUP[m.move]!;
     if (m.move === "resolveFirstPlayer") return norm(m.label);
+    if (m.move === "siteOption") return m.label;
     return m.move ? siteButton(m.move, m.label, p) : null;
   }
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -209,7 +212,11 @@ function start(): void {
     let r: { ok?: boolean; advice?: Advice; reason?: string; notes?: string[]; cores?: number; took?: { read: number; search: number }; highlight?: Highlight } | undefined;
     const previous = simDecision(snap).kind === "choice" ? history : [];
     try {
-      r = await chrome.runtime.sendMessage({ type: "advise", snapshot: snap, previous });
+      // Never "Thinking…" for good: past the longest thinking time with a wide margin, give up on this one.
+      r = await Promise.race([
+        chrome.runtime.sendMessage({ type: "advise", snapshot: snap, previous }),
+        new Promise<{ ok: false; reason: string }>((resolve) => setTimeout(() => resolve({ ok: false, reason: "No advice in time: make a move or reload the page" }), 60000)),
+      ]);
     } catch {
       r = { ok: false, reason: "Reload the page to use the coach" };
     }
@@ -247,8 +254,14 @@ function start(): void {
       return render();
     }
     const decision = simDecision(snapshot);
-    if (decision.kind === "main" || decision.kind === "start") history = [snapshot, ...history.filter((h) => h !== snapshot)].slice(0, 4);
-    else if (decision.kind !== "choice") history = [];
+    const pend = typeof snapshot.controls?.pending === "object" ? snapshot.controls.pending : null;
+    // Your React Step to a rival attack too: its next steps (which Quick card, then that card's choice, e.g.
+    // Detonate's Gear) are rebuilt from it.
+    const reactStep = decision.kind === "choice" && pend?.type === "defense" && !!pend.attackContext?.attackerId;
+    if (decision.kind === "main" || decision.kind === "start" || reactStep) history = [snapshot, ...history.filter((h) => h !== snapshot)].slice(0, 4);
+    // Kept through the rival's answers in your own turn (e.g. its response to your attack, before you pick the
+    // Gig to steal): a later choice of that move is replayed from your Main Phase. A new turn starts afresh.
+    else if (decision.kind !== "choice" && !(decision.kind === "wait" && snapshot.game?.activePlayerId === snapshot.self?.playerId)) history = [];
     if (decision.kind === "wait") {
       wanted = "";
       view = { kind: "waiting", text: decision.reason };

@@ -129,7 +129,7 @@ if (!started.__cpaiCoachPageV2) {
     }
   }, 500);
   // ---- the tip on the board: a frame around each card and die of the coach's move.
-  type Lit = { cards: { id: string; role: "main" | "target" }[]; dice: { label: string; value: number | null; mine: boolean }[] } | null;
+  type Lit = { cards: { id: string; role: "main" | "target" | "pay" }[]; dice: { label: string; value: number | null; mine: boolean }[]; eddies?: number } | null;
   let lit: Lit = null;
   const layer = document.createElement("div");
   layer.setAttribute("data-cpai-coach-highlight", "");
@@ -142,7 +142,7 @@ if (!started.__cpaiCoachPageV2) {
       frames[i] = f;
       layer.appendChild(f);
     }
-    const color = role === "main" ? "#3dff9a" : "#ffb02e";
+    const color = role === "main" ? "#3dff9a" : role === "pay" ? "#4dc3ff" : "#ffb02e";
     f.style.cssText = `position:fixed;border:3px solid ${color};border-radius:8px;box-shadow:0 0 14px ${color},inset 0 0 10px ${color}88;pointer-events:none;transition:all .12s`;
     return f;
   };
@@ -171,6 +171,15 @@ if (!started.__cpaiCoachPageV2) {
       for (const c of lit.cards) {
         const b = boundsOf(app.renderedCards?.get(c.id));
         if (b) place(b, c.role);
+      }
+      // Eddies to pay with: the first ready ones (any Eddie pays the same).
+      if (lit.eddies) {
+        const mine = (app.snapshot as { self?: { playerId?: string }; players?: Record<string, { eddies?: { id?: string; exhausted?: boolean }[] }> } | null | undefined);
+        const ready = (mine?.players?.[mine?.self?.playerId ?? ""]?.eddies ?? []).filter((e) => e.id && !e.exhausted).slice(0, lit.eddies);
+        for (const e of ready) {
+          const b = boundsOf(app.renderedCards?.get(e.id!));
+          if (b) place(b, "pay");
+        }
       }
       // Dice by type (and value) on your side or the rival's: the Fixer die to roll, the Gig to steal or adjust.
       const snap = app.snapshot as { self?: { playerId?: string }; players?: Record<string, { dicePool?: { id?: string; label?: string }[]; gigDice?: { id?: string; label?: string; value?: number }[] }> } | null | undefined;

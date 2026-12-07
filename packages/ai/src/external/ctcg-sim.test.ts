@@ -235,6 +235,36 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
     expect(advice.moves.length).toBe(3);
   });
 
+  // A live game (2026-12-07): the rival's Evelyn Parker attacks your Gigs; the site already marks it as
+  // unable to declare an attack (it is attacking). PASS or BLOCK with Meredith Stout.
+  const spentAttacker = JSON.parse(readFileSync(new URL("./fixtures/defense-spent-attacker.json", import.meta.url), "utf8")) as SimSnapshot;
+
+  it("React Step: an attacker the site marks as unable to attack again is still rebuilt before its attack", () => {
+    const r = convertSimSnapshot(spentAttacker, "t");
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.state.G.attackState?.step).toBe("react");
+    expect(legalActions(r.state, r.viewer).map((a) => a.move)).toContain("useBlocker");
+  });
+
+  // A private room (2026-12-07): Kerry Eurodyne with Arasaka Emergency Radioport and Zetatech Faceplate attacks;
+  // the site asks which "when spent" effect first and does not name the attacker.
+  const triggerChoice = JSON.parse(readFileSync(new URL("./fixtures/trigger-choice.json", import.meta.url), "utf8")) as SimSnapshot;
+
+  it("which trigger first, in your attack: rebuilt from the table, each option named by its card", () => {
+    const r = convertSimSnapshot(triggerChoice, "t");
+    if (!r.ok) throw new Error(r.reason);
+    expect(legalActions(r.state, r.viewer).map((a) => a.move)).toEqual(["resolveTrigger", "resolveTrigger"]);
+    const advice = coachAdvice({ stateID: 0, viewer: r.viewer, world: r.state, remembered: [] }, { iterations: 200, timeMs: 4000, seed: "t" });
+    expect(advice.moves.map((m) => m.label).sort()).toEqual(["Resolve: Arasaka Emergency Radioport", "Resolve: Zetatech Faceplate"]);
+    const p = triggerChoice.controls!.pending as SimPending;
+    expect(siteButton("resolveTrigger", "Resolve: Zetatech Faceplate", p)).toBe("ZETATECH FACEPLATE");
+  });
+
+  it("several Gigs stolen one by one: the first one the site still offers", () => {
+    const p = { type: "choose_steal_gig", options: ["TAKE D10 10", "TAKE D6 6"] };
+    expect(siteButton("resolveStealGigs", "Steal: D8 (2), D10 (10)", p)).toBe("TAKE D10 10");
+  });
+
   it("the coach's move becomes the site's button", () => {
     const pend = (s: SimSnapshot) => s.controls!.pending as SimPending;
     const d = pend(defense);
@@ -253,6 +283,13 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
     expect(siteButton("resolveAdjustGig", adjust, { type: "afterparty_choice", options: ["PLUS", "MINUS"] })).toBe("MINUS");
     expect(siteButton("resolveAdjustGig", adjust, { type: "afterparty_choice", options: ["1"] })).toBe("1");
     expect(siteButton("playCard", "Play a Card: Psycho Squad", null)).toBeNull();
+    // Arasaka Emergency Radioport, in the site's two steps: which face-down Legend to look at, then Call or keep.
+    const look = { type: "arasaka_emergency_radioport_legend", options: ["LOOK AT L1", "LOOK AT L2", "LOOK AT L3", "SKIP"] };
+    expect(siteButton("resolveEffectTarget", "face-down Legend 2", look)).toBe("LOOK AT L2");
+    expect(siteButton("resolveEffectTarget", "Decline", look)).toBe("SKIP");
+    const callOrKeep = { type: "arasaka_emergency_radioport_legend", options: ["CALL FOR FREE", "KEEP FACE-DOWN"] };
+    expect(siteButton("resolveEffectTarget", "face-down Legend 1", callOrKeep)).toBe("CALL FOR FREE");
+    expect(siteButton("resolveEffectTarget", "Decline", callOrKeep)).toBe("KEEP FACE-DOWN");
   });
 
   it("the opening hand gets win chances from playouts", () => {
@@ -315,4 +352,51 @@ describe("cyberpunk-tcg-sim.online snapshot → engine (extension coach)", () =>
       expect(advice.moves.map((m) => m.label).join(" | ")).not.toMatch(/→ River Ward/);
     }
   }, 60_000);
+
+  it("after USE QUICK: which Quick card (rebuilt from the React Step), then that card's choice (Detonate: which Gear)", () => {
+    const q = JSON.parse(readFileSync(new URL("./fixtures/quick-response.json", import.meta.url), "utf8")) as Record<"defense" | "quick" | "detonate", SimSnapshot>;
+    const quick = convertSimSnapshot(q.quick, "q", [q.defense]);
+    if (!quick.ok) throw new Error(quick.reason);
+    expect(quick.only?.length).toBeGreaterThan(0);
+    const advice = coachAdvice({ stateID: 0, viewer: quick.viewer as string, world: quick.state, remembered: [] }, { iterations: 300, timeMs: 20_000, seed: "q", only: quick.only });
+    expect(advice.moves.every((m) => m.move === "playCard" || m.move === "activateAbility")).toBe(true);
+    const pq = q.quick.controls!.pending as SimPending;
+    for (const m of advice.moves) expect(siteButton(m.move, m.label, pq)).toMatch(/^(PLAY|USE) /);
+    expect(siteButton("playCard", "Play a Card: Detonate", pq)).toBe("PLAY DETONATE");
+    expect(siteButton("activateAbility", "Activate an Effect (2): River Ward", pq)).toBe("USE RIVER");
+    // Without the React Step remembered there is nothing to rebuild it from.
+    expect(convertSimSnapshot(q.quick, "q", []).ok).toBe(false);
+
+    const det = convertSimSnapshot(q.detonate, "q", [q.defense]);
+    if (!det.ok) throw new Error(det.reason);
+    const options = legalActions(det.state, det.viewer);
+    expect(options.length).toBe(2);
+    const pd = q.detonate.controls!.pending as SimPending;
+    const da = coachAdvice({ stateID: 0, viewer: det.viewer as string, world: det.state, remembered: [] }, { iterations: 300, timeMs: 20_000, seed: "d" });
+    expect(da.moves.map((m) => siteButton(m.move, m.label, pd)).sort()).toEqual(["DEFEAT Mantis Blades", "DEFEAT Satori: Sword of Saburo"]);
+  }, 60_000);
+
+  it("Gear on a face-up Legend (the site keeps it in legends[].attachments) is on the field, attached to that Legend", () => {
+    const snap = fixture("river-gear-t1");
+    const me = snap.players!.player1!;
+    const radioport = me.hand!.find((c) => c.cardId === "arasaka_emergency_radioport")!;
+    me.hand = me.hand!.filter((c) => c !== radioport);
+    const river = me.legends!.find((c) => c.cardId === "river_ward_detective_on_the_hunt")!;
+    river.attachments = [{ ...radioport, zone: "field" }];
+    (river as { attachmentCount?: number }).attachmentCount = 1;
+    (me as { handCount?: number }).handCount = 5;
+    const r = convertSimSnapshot(snap);
+    if (!r.ok) throw new Error(r.reason);
+    const p1 = r.state.G.players.p1!;
+    const cards = r.state.G.cardIndex;
+    const slugOf = (c: { definitionId: string }) => getCatalog().engineCatalog.get(c.definitionId)!.slug;
+    const riverCard = p1.zones.legendArea.map((id) => cards[id]!).find((c) => slugOf(c) === "river-ward-detective-on-the-hunt")!;
+    const gear = p1.zones.field.map((id) => cards[id]!).find((c) => slugOf(c) === "arasaka-emergency-radioport")!;
+    expect(gear).toBeDefined();
+    expect(gear.meta.attachedToId).toBe(riverCard.instanceId);
+    expect(riverCard.meta.attachedGearIds).toContain(gear.instanceId);
+    expect(p1.zones.hand).toHaveLength(5);
+    // A rival's Gear on a face-up Legend counts as a card they have shown (the likeliest-list guess uses it).
+    expect(seenOf(me).cards["arasaka-emergency-radioport"]).toBe(1);
+  });
 });

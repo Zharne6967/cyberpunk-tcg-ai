@@ -2,6 +2,7 @@ import { SeededRNG, buildPlayerPrompt, type MatchState, type PlayerId } from "@t
 import { actorOf, applyAction, legalActions, perceivedKey, rawKey, type Action } from "./actions.ts";
 import { RAW_EVAL } from "./evaluation.ts";
 import { isIdleGearMove, leadsToIdleGear } from "./idle-gear.ts";
+import { paymentVariants } from "./payment.ts";
 
 /**
  * Moves the search considers: Gear put on a Legend that never fights (idle-gear.ts) is left out while there
@@ -50,9 +51,13 @@ export interface IsmctsOptions {
   playout?: Partial<PlayoutOptions>;
   /** Below the root, a Sell only before your other moves of the turn (default off; see searchActions). */
   sellFirst?: boolean;
+  /** At the root, the same move paid with other Legends is its own option (payment.ts; default off). */
+  paymentChoice?: boolean;
+  /** Search only these root moves (legal ones, e.g. one move paid in different ways). */
+  rootActions?: Action[];
 }
 
-export const DEFAULT_ISMCTS: Required<Omit<IsmctsOptions, "timeMs" | "playout" | "sellFirst">> & { playout: PlayoutOptions } = {
+export const DEFAULT_ISMCTS: Required<Omit<IsmctsOptions, "timeMs" | "playout" | "sellFirst" | "paymentChoice" | "rootActions">> & { playout: PlayoutOptions } = {
   iterations: 400,
   exploration: 0.7,
   maxDepth: 12,
@@ -132,7 +137,8 @@ export function ismctsSearch(
   const info: InformationSet = informationSet(state, viewer, remembered);
 
   const rootPrompt = buildPlayerPrompt(state, viewer);
-  const rootActions = searchActions(state, viewer, legalActions(state, viewer, rootPrompt, rand), true);
+  const kept = options.rootActions?.length ? options.rootActions : searchActions(state, viewer, legalActions(state, viewer, rootPrompt, rand), true);
+  const rootActions = options.paymentChoice ? kept.flatMap((a) => [a, ...paymentVariants(state, viewer, a)]) : kept;
   if (rootActions.length <= 1) {
     return {
       stats: rootActions.map((a) => ({ key: rawKey(a), action: a, visits: 1, value: 0.5 })),

@@ -5,6 +5,7 @@ import { actorOf, applyAction, legalActions, type Action } from "./ismcts/action
 import { determinize, informationSet } from "./ismcts/determinize.ts";
 import { ismctsSearch, rankStats, type RootStat, type SearchResult } from "./ismcts/search.ts";
 import { leadsToIdleGear } from "./ismcts/idle-gear.ts";
+import { paymentVariants, withoutPayment } from "./ismcts/payment.ts";
 import { RAW_EVAL } from "./ismcts/evaluation.ts";
 import { ensureRegistry } from "./decide.ts";
 import { buildNameIndex, labelAction } from "./labels.ts";
@@ -70,7 +71,11 @@ const viewOf = (s: MatchState, viewer: PlayerId) => filterMatchView(s, viewer) a
 
 function describe(s: MatchState, viewer: PlayerId, a: Action) {
   const view = viewOf(s, viewer);
-  return labelAction(a.move, a.args, buildNameIndex(view), view);
+  const l = labelAction(a.move, a.args, buildNameIndex(view), view);
+  // Which trigger first: named by its card, as on the site's buttons.
+  const pc = s.G.turnMetadata.pendingChoice as { type?: string; payload?: { options?: { triggerId: string; cardName: string }[] } } | undefined;
+  const trigger = a.move === "resolveTrigger" && pc?.type === "chooseTrigger" ? pc.payload?.options?.find((o) => o.triggerId === (a.args as { triggerId?: string } | undefined)?.triggerId) : undefined;
+  return trigger ? { ...l, label: `Resolve: ${trigger.cardName}` } : l;
 }
 
 /** Apply single-option steps (the search skips them too) until somebody has a real decision. */
@@ -181,6 +186,11 @@ export function coachSearch(cw: CoachWorld, opts: CoachOptions): SearchResult {
  * face-down ones in order): the Eddies and Legends the move spends, for the player to pick on the site.
  */
 export function paymentOf(world: MatchState, viewer: PlayerId, a: Action): string | null {
+  return paymentSourcesOf(world, viewer, a)?.text ?? null;
+}
+
+/** What a move spends: how many Eddies and which of your Legends (engine ids), and the same as text. */
+export function paymentSourcesOf(world: MatchState, viewer: PlayerId, a: Action): { eddies: number; legendIds: string[]; text: string } | null {
   if (!["playCard", "callLegend", "goSolo", "activateAbility"].includes(a.move)) return null;
   const after = applyAction(world, viewer, a);
   if (!after) return null;
@@ -188,17 +198,19 @@ export function paymentOf(world: MatchState, viewer: PlayerId, a: Action): strin
   const now = after.G.players[viewer as string]!;
   const eddies = Math.max(0, (now.spentEddies ?? 0) - (before.spentEddies ?? 0));
   const legends: string[] = [];
+  const legendIds: string[] = [];
   (before.zones.legendArea as string[]).forEach((id, i) => {
     const was = world.G.cardIndex[id]!;
     const is = after.G.cardIndex[id];
     if (was.meta.spent || !is?.meta.spent || is.zone !== "legendArea") return;
-    // The Legend this move calls or uses for its own ability is not a payment.
-    const args = JSON.stringify(a.args ?? {});
+    // The Legend this move calls or uses for its own ability is not a payment (the chosen payment is).
+    const args = JSON.stringify(withoutPayment(a.args) ?? {});
     if (args.includes(`"${id}"`) && a.move !== "playCard") return;
+    legendIds.push(id);
     legends.push(was.meta.faceDown ? `face-down Legend ${i + 1}` : (getCatalog().engineCatalog.get(was.definitionId)?.name ?? "a Legend"));
   });
   const parts = [...(eddies ? [`${eddies} Eddie${eddies > 1 ? "s" : ""}`] : []), ...legends];
-  return parts.length ? parts.join(" + ") : null;
+  return parts.length ? { eddies, legendIds, text: parts.join(" + ") } : null;
 }
 
 /** Root statistics of several searches added up; the measures are averaged by visits. */
@@ -238,14 +250,25 @@ export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: Sea
   const trivial = results.every((r) => r.trivial);
   const move = (a: Action, visits: number, winRate: number | null): CoachMove => {
     const l = describe(world, viewer, a);
-    const pay = paymentOf(world, viewer, a);
-    return { key: coachKey(a.move, a.args), move: a.move, ...(a.args ? { args: a.args } : {}), label: l.label, cardId: l.cardId, targetId: l.targetId, visits, winRate, ...(pay ? { pay } : {}) };
+    const pay = paymentSourcesOf(world, viewer, a);
+    return {
+      key: coachKey(a.move, withoutPayment(a.args)),
+      move: a.move,
+      ...(a.args ? { args: a.args } : {}),
+      label: l.label,
+      cardId: l.cardId,
+      targetId: l.targetId,
+      visits,
+      winRate,
+      ...(pay ? { pay: pay.text, payWith: { eddies: pay.eddies, legendIds: pay.legendIds } } : {}),
+    };
   };
   // Copies of the same card are separate commands with the same label: show each move once.
   const moves: CoachMove[] = [];
   const measures: (number[] | undefined)[] = [];
+  const chosen: Action[] = [];
   const allowed = opts.only?.length ? new Set(opts.only) : null;
-  const asked = rankStats(stats).filter((r) => !allowed || allowed.has(coachKey(r.action.move, r.action.args)));
+  const asked = rankStats(stats).filter((r) => !allowed || allowed.has(coachKey(r.action.move, withoutPayment(r.action.args))));
   // Gear put on a Legend that never fights (idle-gear.ts) is never a tip while anything else is possible.
   const useful = RAW_EVAL ? asked : asked.filter((r) => !leadsToIdleGear(world, viewer, r.action));
   const ranked = useful.length ? useful : asked;
@@ -254,6 +277,7 @@ export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: Sea
     if (moves.some((x) => x.label === m.label)) continue;
     moves.push(m);
     measures.push(r.measures);
+    chosen.push(r.action);
     if (moves.length === 3) break;
   }
   // Why: compared with the next option, if both were simulated enough to say something.
@@ -264,12 +288,13 @@ export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: Sea
   // visited line, replayed in this world (a step that does not apply here ends the plan).
   const plan: string[] = [];
   // The line of the search that spent the most on the chosen move.
-  const bestKey = moves[0]?.key;
+  // (the same move paid the same way: a move's key leaves its payment out, its args keep it)
+  const bestKey = moves[0] ? coachKey(moves[0].move, moves[0].args) : undefined;
   const lineOf = (r: SearchResult) => (r.line?.length && bestKey && coachKey(r.line[0]!.action.move, r.line[0]!.action.args) === bestKey ? r.line[0]!.visits : -1);
   const line = [...results].sort((a, b) => lineOf(b) - lineOf(a))[0]?.line ?? [];
   const rng = new SeededRNG(`${opts.seed}:plan`);
   const rand = () => rng.next();
-  if (line.length && moves[0] && coachKey(line[0]!.action.move, line[0]!.action.args) === moves[0].key) {
+  if (line.length && moves[0] && coachKey(line[0]!.action.move, line[0]!.action.args) === bestKey) {
     let s = applyAction(world, viewer, line[0]!.action);
     for (let i = 1; s && i < line.length && plan.length < 6; i++) {
       const step = line[i]!;
@@ -283,6 +308,19 @@ export function coachAdviceFrom(cw: CoachWorld, opts: CoachOptions, results: Sea
       s = applyAction(s, viewer, step.action);
     }
   }
-  const iterations = results.reduce((n, r) => n + r.iterations, 0);
+  // Which Legends to pay with: searched on its own once the move is chosen. As options of the main search the
+  // payment variants thinned it out (the bot with them won 28/64 = 43.8% against the same bot without them).
+  let iterations = results.reduce((n, r) => n + r.iterations, 0);
+  const best = chosen[0];
+  const variants = !RAW_EVAL && !trivial && best ? paymentVariants(world, viewer, best) : [];
+  if (best && variants.length) {
+    const r = ismctsSearch(world, viewer, { iterations: Math.max(300, Math.min(opts.iterations, 4000)), timeMs: Math.min(2000, Math.max(300, opts.timeMs / 4)), rootActions: [best, ...variants] }, `${opts.seed}:pay`, cw.remembered);
+    iterations += r.iterations;
+    const rate = (st: RootStat) => (st.visits ? st.value / st.visits : 0);
+    // The engine's own payment unless another one does better.
+    const auto = r.stats.find((st) => st.action === best);
+    const top = r.stats.reduce((a, b) => (rate(b) > rate(a) ? b : a), auto ?? r.stats[0]!);
+    if (top.action !== best) moves[0] = { ...move(top.action, moves[0]!.visits, moves[0]!.winRate), key: moves[0]!.key };
+  }
   return { stateID: cw.stateID, moves, plan, why, whyVs: why.length ? moves[1]!.label : null, iterations, ms: performance.now() - t0 };
 }

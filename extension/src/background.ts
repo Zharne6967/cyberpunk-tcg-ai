@@ -19,7 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Timings in the service worker's console (tests). */
 const DEBUG = false;
 /** Thinking time per decision (setting in the extension button). */
-const THINK = { fast: 1500, normal: 3000, deep: 8000 } as const;
+const THINK = { fast: 2000, normal: 4000, deep: 10000, max: 20000 } as const;
 type Think = keyof typeof THINK;
 
 chrome.runtime.onInstalled.addListener(async (details: { reason?: string }) => {
@@ -117,26 +117,42 @@ async function search(cw: CoachWorld, opts: CoachOptions): Promise<{ advice: Ret
   if (await ensureOffscreen()) {
     try {
       const t0 = performance.now();
-      const r = (await chrome.runtime.sendMessage({ type: "offscreen-search", cw, opts })) as { ok?: boolean; advice?: ReturnType<typeof coachAdvice>; cores?: number; ms?: { workers: number; merge: number } } | undefined;
+      // Never wait forever: past the thinking time with a margin, the page is closed (opened again next time).
+      const r = (await Promise.race([
+        chrome.runtime.sendMessage({ type: "offscreen-search", cw, opts }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("no answer from the search page")), (opts.timeMs ?? 4000) + 15000)),
+      ])) as { ok?: boolean; advice?: ReturnType<typeof coachAdvice>; cores?: number; ms?: { workers: number; merge: number } } | undefined;
       if (DEBUG) console.warn("[coach] offscreen", Math.round(performance.now() - t0), "ms", JSON.stringify(r?.ms));
       if (r?.ok && r.advice) return { advice: r.advice, cores: r.cores ?? 1 };
     } catch (err) {
       console.warn("[coach] offscreen search failed", err);
       offscreenReady = null;
+      await chrome.offscreen?.closeDocument?.().catch(() => {});
+      // One core, a short search: an answer now beats a long wait.
+      return { advice: coachAdvice(cw, { ...opts, iterations: Math.max(opts.iterations, 1000), timeMs: Math.min(opts.timeMs ?? 2000, 2000) }), cores: 1 };
     }
   }
   return { advice: coachAdvice(cw, { ...opts, iterations: Math.max(opts.iterations, 1000) }), cores: 1 };
 }
 
 export interface Highlight {
-  cards: { id: string; role: "main" | "target" }[];
+  cards: { id: string; role: "main" | "target" | "pay" }[];
   dice: { label: string; value: number | null; mine: boolean }[];
+  /** Ready Eddies to spend (any of them: Eddies are alike). */
+  eddies?: number;
 }
 
 /** The site's ids of the cards a move names (engine ids → site ids), and its dice by type, value and side. */
-function highlightOf(m: { args?: Record<string, unknown> } | undefined, simIdOf: Map<string, string>, s: ConvState, viewer: string): Highlight {
+function highlightOf(m: { args?: Record<string, unknown>; payWith?: { eddies: number; legendIds: string[] } } | undefined, simIdOf: Map<string, string>, s: ConvState, viewer: string): Highlight {
   const out: Highlight = { cards: [], dice: [] };
+  // How to pay: the Legends to spend, and how many Eddies.
+  for (const id of m?.payWith?.legendIds ?? []) {
+    const sim = simIdOf.get(id);
+    if (sim) out.cards.push({ id: sim, role: "pay" });
+  }
+  if (m?.payWith?.eddies) out.eddies = m.payWith.eddies;
   for (const [k, v] of Object.entries(m?.args ?? {})) {
+    if (k === "paymentSourceIds") continue;
     for (const x of ([] as unknown[]).concat(v)) {
       if (typeof x !== "string") continue;
       const sim = simIdOf.get(x);
@@ -154,12 +170,19 @@ async function advise(msg: { snapshot?: unknown; previous?: unknown[] }) {
   const meta = await storedMeta();
   void refreshMeta();
   const t0 = performance.now();
+  // A choice with one button only (PASS when you cannot block, the last Gig to steal): that button. Other
+  // one-button steps (a DONE after picking cards on the board) still go through the coach.
+  const snap = msg.snapshot as { self?: { playerId?: string }; controls?: { pending?: { type?: string; actorId?: string; options?: string[] } | null } } | undefined;
+  const p = snap?.controls?.pending;
+  const onlyButton = p && p.actorId === snap?.self?.playerId && p.options?.length === 1 ? p.options[0]! : null;
+  const oneButton = () => ({ ok: true, advice: { stateID: 0, moves: [{ key: "site", move: "siteOption", label: onlyButton!, visits: 0, winRate: null }], plan: [], why: [], whyVs: null, iterations: 0, ms: 0 }, notes: [], cores: 0, took: { read: Math.round(performance.now() - t0), search: 0 }, highlight: { cards: [], dice: [] } });
+  if (onlyButton && /steal|defense|attack_target/i.test(p?.type ?? "")) return oneButton();
   const r = convertSimSnapshot(msg.snapshot as never, "ext", (msg.previous ?? []) as never, undefined, { mine: myDeck, meta });
-  if (!r.ok) return { ok: false, reason: r.reason };
+  if (!r.ok) return onlyButton ? oneButton() : { ok: false, reason: r.reason };
   const t1 = performance.now();
   const timeMs = THINK[think] ?? THINK.normal;
   const cw: CoachWorld = { stateID: 0, viewer: r.viewer as string, world: r.state, remembered: [] };
-  const { advice, cores } = await search(cw, { iterations: 50_000, timeMs, seed: `ext-${++n}`, ...(r.only ? { only: r.only } : {}) });
+  const { advice, cores } = await search(cw, { iterations: 500_000, timeMs, seed: `ext-${++n}`, ...(r.only ? { only: r.only } : {}) });
   // What to light up on the board for the best move: its cards (the one you act with, its targets) and dice.
   const highlight = highlightOf(advice.moves[0], r.simIdOf, r.state, r.viewer as string);
   // Where the time went (shown in the box details): reading the table, searching.

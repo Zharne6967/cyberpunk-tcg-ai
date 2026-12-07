@@ -19,6 +19,32 @@ Każdy etap to osobna sesja pracy, zakończona działającą wersją i paczką Z
 > Kolejność 4–5 wynika z uwag po pierwszej partii (2026-11-08): najpierw stół ma wyglądać i działać jak prawdziwa
 > karcianka, potem własne talie. Uczenie się bota przesunięte na etap 6.
 
+## Wtyczka 0.1.12 — więcej mocy, płatność, testy w prywatnym pokoju (2026-12-07) — PUNKT STARTU NA JUTRO
+Zrobione: do 16 rdzeni i czasy 2/4/10/20 s (Max); timeouty na trzech poziomach (content 60 s, background
+timeMs+15 s → jeden rdzeń, offscreen restartuje zawieszone workery); płatność jako osobne warianty ruchu
+(`packages/ai/src/ismcts/payment.ts`, `paymentChoice` w ISMCTS, `payWith` w CoachMove, niebieska ramka na Legendach
+i Eddies); poprawki z gry dwóch przeglądarek w prywatnym pokoju (kradzież po RIVAL GIGS i kilka Gigów po kolei,
+React Step z atakującym oznaczonym jako zużyty, jedna opcja → „Click PASS”, CHOOSE TRIGGER, Radioport/Faceplate,
+`attackChoiceNow` odbudowuje wybory z ataku z obecnego stanu); `deckToText` w formacie importu strony.
+
+Dzień 2 (ta sama wersja): druga gra w prywatnym pokoju (duo.mjs czeka teraz na kod pokoju do 30 s) — bez błędów,
+Gear na odkrytej Legendzie (Mantis Blades na Johnnym) czytany; nowe kroki po „USE QUICK”: QUICK RESPONSE
+(przebudowa z zapamiętanego React Step, tylko ruchy Quick, przyciski „PLAY …”/„USE …”) i wybór karty Quick
+(Detonate: „DEFEAT …”), fixture `quick-response.json`. Odtwarzanie wyborów: rywal w odtworzeniu używa karty, z której
+jest wybór (Augmented Negotiators), Pass Turn jako ostatnia możliwość (MaxTac Squadron), sam typ kości („D12”) to
+połowa dopasowania (Hanako), krok innej karty niż źródło nigdy nie jest pełnym dopasowaniem. Pary Gigów (Padre, Peace
+Offering): silnik wyliczał nieuporządkowane kombinacje z limitem 24 — `gigCopyPairs` w `ismcts/actions.ts` daje
+każdą dozwoloną parę w obu kierunkach (pierwsza kość kopiowana na drugą), etykieta „Set: D6 (3) → 5”. Roundtrip
+60 gier: 0 różnic pozycji, wybory 1088/1094 dokładnie (było 1020/1094). Testy AI 81/81. Pełny zestaw: 3 stare
+testy w `vendor/` nie przechodzą (cr-setup: ukrywanie Legend w setupie z commita 7483258; Shattered Memories;
+trainGreedy — limit 10 s przy obciążonym CPU) — niezwiązane z wtyczką.
+
+Zostało:
+1. **Self-play z obecną metą** — `pnpm selfplay --games 1200 --meta --deck docs/ratings/johnny-royce-river.txt
+   --samples tools/sim/selfplay-2.json`, potem bramka i podmiana `eval-model.json` tylko, gdy kandydat wygrywa.
+2. Pojedyncze różnice wyborów: Zetatech Faceplate (2), 6th Street Recruits, MaxTac, V: Streetkid, Hanako (po 1).
+3. Wybory z kart rywala w jego turze (np. jego Detonate) — nadal tylko „Your choice: …”.
+
 ## Meta z raportów cyberpunk-tcg-sim.online + wtyczka 0.1.7 (2026-12-06)
 Symulator publikuje własne raporty mety (https://cyberpunk-tcg-sim.online/meta): tygodniowy przegląd wszystkich
 gier online Standard (np. tydzień 48: 66 347 gier, top 10 trio z udziałem, ważonym win rate i najczęstszą listą),

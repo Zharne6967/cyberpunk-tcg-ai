@@ -1,0 +1,701 @@
+{
+ "room": {
+  "activeMatchStage": "player_turn",
+  "allowWildDecks": false,
+  "canConfigureUnlimitedUndo": false,
+  "canConfigureWildDecks": false,
+  "canReadyForRematch": false,
+  "canSelectLobbyDeck": false,
+  "canStartMatch": false,
+  "canUnreadyForRematch": false,
+  "fullSpectatingRequiresApproval": true,
+  "interactionsLocked": false,
+  "isPublicLobby": false,
+  "isQuickPlayRoom": false,
+  "isTestHarness": false,
+  "joinCode": null,
+  "matchCategory": "private",
+  "matchId": "1e240d6a-3a33-4b88-8d76-e142cfabe81c",
+  "mode": "solo",
+  "organizerFullViewAllowed": false,
+  "phase": "in_match",
+  "playerInactivity": null,
+  "playerReporting": null,
+  "preRelease": null,
+  "preparation": null,
+  "publicSpectatingAllowed": false,
+  "ranked": null,
+  "roomId": "40WPsNjAq",
+  "spectatingAllowed": false,
+  "tournament": null,
+  "unlimitedUndoEnabled": false,
+  "waitingForRematchReady": false,
+  "deckSelections": {
+   "player1": {
+    "deckLegendIds": [
+     "johnny_silverhand_rocking_renegade",
+     "river_ward_detective_on_the_hunt",
+     "royce_psycho_on_the_edge"
+    ],
+    "deckCardQuantities": {
+     "animals_wrecker": 2,
+     "arasaka_emergency_radioport": 3,
+     "augmented_negotiators": 2,
+     "carnage_at_the_colosseum": 3,
+     "deadman_transmitter": 1,
+     "detonate": 2,
+     "industrial_assembly": 3,
+     "johnny_silverhand_never_stop_fighting": 3,
+     "kerry_eurodyne_the_last_rockerboy": 2,
+     "mandibular_upgrade": 3,
+     "mantis_blades": 3,
+     "meredith_stout_stone_cold_corpo": 2,
+     "rockn_rockerboy": 2,
+     "satori_sword_of_saburo": 3,
+     "secondhand_bombus": 2,
+     "yorinobu_arasaka_steel_dragon": 2,
+     "zetatech_faceplate": 3
+    }
+   },
+   "player2": {
+    "deckLegendIds": [
+     "hanako_arasaka_daughter_of_the_emperor",
+     "jackie_welles_pour_one_out_for_me",
+     "judy_alvarez_braindance_maestro"
+    ],
+    "deckCardQuantities": {
+     "chrome_reverie": 3,
+     "evelyn_parker_scheming_siren": 3,
+     "floor_it": 3,
+     "les_elemens": 3,
+     "lizzy_wizzy_delicate_weapon": 2,
+     "maman_brigitte_spirit_of_death": 3,
+     "mt0d12_flathead": 3,
+     "peace_offering": 3,
+     "placide_voodoo_sentinel": 2,
+     "psycho_squad": 3,
+     "pyramid_song": 3,
+     "synapse_burnout": 3,
+     "take_control": 3,
+     "trust_no_one": 3
+    }
+   }
+  }
+ },
+ "self": {
+  "playerId": "player1",
+  "role": "player",
+  "isSpectator": false
+ },
+ "game": {
+  "activePlayerId": "player2",
+  "activePlayerLabel": "Normal Bot",
+  "callLegendCost": 1,
+  "firstPlayerId": "player1",
+  "firstPlayerLabel": "Runner22659",
+  "overtime": false,
+  "playerOrder": [
+   "player1",
+   "player2"
+  ],
+  "prompt": "Runner22659 is responding to the attack.",
+  "roundNumber": 2,
+  "setupPlayerId": null,
+  "setupPlayerLabel": null,
+  "stage": "player_turn",
+  "stageLabel": "Cyberpunk Match",
+  "turnNumber": 4,
+  "turnOrderChoiceTimeoutMs": null,
+  "turnOrderChooserLabel": "Runner22659",
+  "turnOrderChooserPlayerId": "player1",
+  "turnStep": "attack",
+  "turnStepLabel": "Main Phase",
+  "winnerId": null,
+  "winnerLabel": null
+ },
+ "players": {
+  "player1": {
+   "calledLegendThisTurn": false,
+   "deck": [],
+   "deckCardCount": 41,
+   "deckCount": 33,
+   "deckName": "Johnny Royce River",
+   "dicePool": [
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "3ea7e32d-ce65-4cac-8ee3-75ad49edb888",
+     "label": "d4",
+     "sides": 4
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "62d34e30-f65e-4847-8f85-d5026911cd3f",
+     "label": "d6",
+     "sides": 6
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "3dd00040-f4b4-4a41-b8ec-578f85743a68",
+     "label": "d8",
+     "sides": 8
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "99460386-793d-4339-8621-5f2679e93175",
+     "label": "d10",
+     "sides": 10
+    },
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "16a9fe1a-68f1-4322-9eb0-6fd8f5b0a2f3",
+     "label": "d12",
+     "sides": 12
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "6db54fef-8374-4db6-a7cb-24b166644799",
+     "label": "d20",
+     "sides": 20
+    }
+   ],
+   "eddies": [
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "2e4b1b42-772b-47f2-82bc-b198035d35b1",
+     "knownLocation": false,
+     "label": "Eddie 1",
+     "ownerId": "player1",
+     "slotIndex": null,
+     "zone": "eddies"
+    },
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "a4aeeb7e-5972-4a28-89bf-15845c387d27",
+     "knownLocation": false,
+     "label": "Eddie 2",
+     "ownerId": "player1",
+     "slotIndex": null,
+     "zone": "eddies"
+    }
+   ],
+   "field": [
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 5,
+     "basePower": 5,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": true,
+     "cardId": "meredith_stout_stone_cold_corpo",
+     "color": "Red",
+     "cost": 4,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "4c345ba0-27dd-4db3-a6af-f92582f14f5d",
+     "keywords": [],
+     "name": "Meredith Stout: Stone Cold Corpo",
+     "ownerId": "player1",
+     "playCost": null,
+     "power": 5,
+     "slotIndex": 0,
+     "type": "Unit",
+     "zone": "field"
+    }
+   ],
+   "gigDice": [
+    {
+     "id": "9bb4398e-d129-4687-b81e-023d6a55c28c",
+     "label": "d12",
+     "originalOwnerId": "player1",
+     "sides": 12,
+     "value": 4
+    },
+    {
+     "id": "0d1027b0-3d7a-4194-add9-5eaedfeff0ed",
+     "label": "d4",
+     "originalOwnerId": "player1",
+     "sides": 4,
+     "value": 3
+    }
+   ],
+   "hand": [
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 2,
+     "basePower": 2,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "arasaka_emergency_radioport",
+     "color": "Red",
+     "cost": 2,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "c72d1f18-9613-406f-93bc-2d624e844ee2",
+     "keywords": [],
+     "name": "Arasaka Emergency Radioport",
+     "ownerId": "player1",
+     "playCost": 2,
+     "power": 2,
+     "slotIndex": null,
+     "type": "Gear",
+     "zone": "hand"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": 0,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "mandibular_upgrade",
+     "color": "Yellow",
+     "cost": 1,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "5ae4840a-b4ff-4b03-b23f-66464ead10a3",
+     "keywords": [],
+     "name": "Mandibular Upgrade",
+     "ownerId": "player1",
+     "playCost": 1,
+     "power": 0,
+     "slotIndex": null,
+     "type": "Gear",
+     "zone": "hand"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 5,
+     "basePower": 5,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "kerry_eurodyne_the_last_rockerboy",
+     "color": "Red",
+     "cost": 4,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "02757dd1-a7f6-43db-8cd6-e01c82457c99",
+     "keywords": [],
+     "name": "Kerry Eurodyne: The Last Rockerboy",
+     "ownerId": "player1",
+     "playCost": 4,
+     "power": 5,
+     "slotIndex": null,
+     "type": "Unit",
+     "zone": "hand"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 9,
+     "basePower": 9,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "yorinobu_arasaka_steel_dragon",
+     "color": "Red",
+     "cost": 7,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "44822c25-0d7e-4faf-9413-d08d9b793c52",
+     "keywords": [],
+     "name": "Yorinobu Arasaka: Steel Dragon",
+     "ownerId": "player1",
+     "playCost": 7,
+     "power": 9,
+     "slotIndex": null,
+     "type": "Unit",
+     "zone": "hand"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 10,
+     "basePower": 10,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "animals_wrecker",
+     "color": "Red",
+     "cost": 6,
+     "exhausted": false,
+     "faceDown": false,
+     "id": "c0142251-ae01-44c4-a7f9-b28886b5c51c",
+     "keywords": [],
+     "name": "Animals Wrecker",
+     "ownerId": "player1",
+     "playCost": 6,
+     "power": 10,
+     "slotIndex": null,
+     "type": "Unit",
+     "zone": "hand"
+    }
+   ],
+   "handCount": 5,
+   "hasMulliganed": false,
+   "hasSelectedDeck": true,
+   "id": "player1",
+   "label": "Runner22659",
+   "legends": [
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 6,
+     "basePower": 6,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "royce_psycho_on_the_edge",
+     "color": "Red",
+     "cost": 6,
+     "effects": [
+      "spent"
+     ],
+     "exhausted": true,
+     "faceDown": false,
+     "id": "cb685dfe-02a5-45c4-a77a-d8bdaf2a1802",
+     "keywords": [],
+     "name": "Royce: Psycho on the Edge",
+     "ownerId": "player1",
+     "playCost": null,
+     "power": 6,
+     "slotIndex": 0,
+     "type": "Legend",
+     "zone": "legend"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "river_ward_detective_on_the_hunt",
+     "color": "Yellow",
+     "cost": "-",
+     "effects": [
+      "spent"
+     ],
+     "exhausted": true,
+     "faceDown": false,
+     "id": "2f525067-c624-419a-a75c-1d746c0997ac",
+     "keywords": [],
+     "name": "River Ward: Detective on the Hunt",
+     "ownerId": "player1",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": 1,
+     "type": "Legend",
+     "zone": "legend"
+    },
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "c87c464a-3960-44c4-8101-f65c273ede15",
+     "knownLocation": false,
+     "label": "Legend 3",
+     "ownerId": "player1",
+     "slotIndex": 2,
+     "zone": "legend"
+    }
+   ],
+   "openingHandLocked": true,
+   "soldCardThisTurn": true,
+   "streetCred": 7,
+   "trash": []
+  },
+  "player2": {
+   "calledLegendThisTurn": false,
+   "deck": [],
+   "deckCardCount": null,
+   "deckCount": 31,
+   "deckName": null,
+   "dicePool": [
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "96c7f1f7-a4e9-49f0-abde-54d59de5eece",
+     "label": "d4",
+     "sides": 4
+    },
+    {
+     "available": false,
+     "canRoll": false,
+     "id": "3dd410d9-825b-4192-881c-d1c119c144a2",
+     "label": "d6",
+     "sides": 6
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "bd9a60b1-0557-419f-b09e-dd7dceb97941",
+     "label": "d8",
+     "sides": 8
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "7994afc8-0c0c-44a3-a402-300443f54769",
+     "label": "d10",
+     "sides": 10
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "7148ea90-9d38-42f3-a9db-e76eeb0ff210",
+     "label": "d12",
+     "sides": 12
+    },
+    {
+     "available": true,
+     "canRoll": false,
+     "id": "d21b00e9-223f-4f92-b14b-2d9b91123dd1",
+     "label": "d20",
+     "sides": 20
+    }
+   ],
+   "eddies": [
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "player2:eddies:hidden:0",
+     "knownLocation": false,
+     "label": "Eddie 1",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "eddies"
+    }
+   ],
+   "field": [
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": 0,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "evelyn_parker_scheming_siren",
+     "color": "Blue",
+     "cost": 2,
+     "effects": [
+      "spent"
+     ],
+     "exhausted": true,
+     "faceDown": false,
+     "id": "12e65502-3e6d-4e86-8c85-92ae85a77f53",
+     "keywords": [],
+     "name": "Evelyn Parker: Scheming Siren",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": 0,
+     "type": "Unit",
+     "zone": "field"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": 0,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "evelyn_parker_scheming_siren",
+     "color": "Blue",
+     "cost": 2,
+     "effects": [
+      "lag"
+     ],
+     "exhausted": false,
+     "faceDown": false,
+     "id": "b07e5adb-6e1c-4289-b332-a24ea97600ad",
+     "keywords": [],
+     "name": "Evelyn Parker: Scheming Siren",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": 1,
+     "type": "Unit",
+     "zone": "field"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": 0,
+     "canBeSold": false,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "evelyn_parker_scheming_siren",
+     "color": "Blue",
+     "cost": 2,
+     "effects": [
+      "lag"
+     ],
+     "exhausted": false,
+     "faceDown": false,
+     "id": "0313e038-fd8e-450f-a978-44ee51e13d80",
+     "keywords": [],
+     "name": "Evelyn Parker: Scheming Siren",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": 2,
+     "type": "Unit",
+     "zone": "field"
+    }
+   ],
+   "gigDice": [
+    {
+     "id": "8895a363-3f65-4313-b09a-efdd0d875487",
+     "label": "d4",
+     "originalOwnerId": "player2",
+     "sides": 4,
+     "value": 1
+    },
+    {
+     "id": "0fe92436-51db-4882-9501-26fbe6881cc3",
+     "label": "d6",
+     "originalOwnerId": "player2",
+     "sides": 6,
+     "value": 6
+    }
+   ],
+   "hand": [
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:0",
+     "knownLocation": false,
+     "label": "Card 1",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:1",
+     "knownLocation": false,
+     "label": "Card 2",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:2",
+     "knownLocation": false,
+     "label": "Card 3",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:3",
+     "knownLocation": false,
+     "label": "Card 4",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    },
+    {
+     "exhausted": false,
+     "faceDown": true,
+     "id": "player2:hand:hidden:4",
+     "knownLocation": false,
+     "label": "Card 5",
+     "ownerId": "player2",
+     "slotIndex": null,
+     "zone": "hand"
+    }
+   ],
+   "handCount": 5,
+   "hasMulliganed": false,
+   "hasSelectedDeck": true,
+   "id": "player2",
+   "label": "Normal Bot",
+   "legends": [
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "player2:legend:hidden:0",
+     "knownLocation": false,
+     "label": "Legend 1",
+     "ownerId": "player2",
+     "slotIndex": 0,
+     "zone": "legend"
+    },
+    {
+     "exhausted": true,
+     "faceDown": true,
+     "id": "player2:legend:hidden:1",
+     "knownLocation": false,
+     "label": "Legend 2",
+     "ownerId": "player2",
+     "slotIndex": 1,
+     "zone": "legend"
+    },
+    {
+     "attachmentCount": 0,
+     "attachments": [],
+     "attackPower": 0,
+     "basePower": null,
+     "canBeSold": true,
+     "canDeclareAttackThisTurn": false,
+     "cardId": "hanako_arasaka_daughter_of_the_emperor",
+     "color": "Green",
+     "cost": "-",
+     "effects": [
+      "spent"
+     ],
+     "exhausted": true,
+     "faceDown": false,
+     "id": "9063d37b-aa3d-40d4-aaa8-b9089a6f472f",
+     "keywords": [],
+     "name": "Hanako Arasaka: Daughter of the Emperor",
+     "ownerId": "player2",
+     "playCost": null,
+     "power": 0,
+     "slotIndex": 2,
+     "type": "Legend",
+     "zone": "legend"
+    }
+   ],
+   "openingHandLocked": true,
+   "soldCardThisTurn": false,
+   "streetCred": 7,
+   "trash": []
+  }
+ },
+ "controls": {
+  "pending": {
+   "type": "defense",
+   "stepLabel": "CHOOSE RESPONSE",
+   "actorId": "player1",
+   "prompt": "Runner22659: Evelyn Parker: Scheming Siren is making a Gig attack on Runner22659's Gigs. Pass, call a face-down Legend, or redirect with a ready BLOCKER.",
+   "sourceCard": null,
+   "options": [
+    "PASS",
+    "BLOCK Meredith Stout: Stone Cold Corpo"
+   ],
+   "attackContext": {
+    "attackerId": "12e65502-3e6d-4e86-8c85-92ae85a77f53",
+    "attackerPlayerId": "player2",
+    "targetId": null,
+    "targetType": "player"
+   }
+  },
+  "primaryActions": [],
+  "canChooseTurnOrder": false,
+  "canKeepOpeningHand": false,
+  "canMulligan": false
+ }
+}

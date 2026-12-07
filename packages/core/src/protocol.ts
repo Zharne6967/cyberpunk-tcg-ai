@@ -357,6 +357,8 @@ export interface CoachMove {
   winRate: number | null;
   /** How the move is paid, as the coach played it (e.g. "2 Eddies + face-down Legend 3"). */
   pay?: string;
+  /** The same payment for the board: how many Eddies and which of your Legends (engine card ids). */
+  payWith?: { eddies: number; legendIds: string[] };
 }
 
 export interface CoachAdvice {

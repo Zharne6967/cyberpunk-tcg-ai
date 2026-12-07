@@ -168,13 +168,14 @@ export function toEngineDeckList(deck: Deck, playerId: string, playerName = play
 export function deckToText(deck: Deck): string {
   const catalog = getCatalog();
   const name = (slug: string) => catalog.bySlug(slug)?.displayName ?? slug;
-  const lines = [deck.name, "", "Legends"];
+  // The deck builder's own text (it imports this back): a "#" title and "//" section headers.
+  const lines = [`# ${deck.name}`, "", `// Legends (${deck.legends.length})`];
   for (const slug of deck.legends) lines.push(`1 ${name(slug)}`);
-  lines.push("", `Main Deck (${deckSize(deck)})`);
+  lines.push("", `// Main Deck (${deckSize(deck)})`);
   for (const [slug, n] of Object.entries(deck.main)) lines.push(`${n} ${name(slug)}`);
   const side = Object.entries(deck.sideboard ?? {});
   if (side.length) {
-    lines.push("", `Sideboard (${side.reduce((s, [, n]) => s + n, 0)})`);
+    lines.push("", `// Sideboard (${side.reduce((s, [, n]) => s + n, 0)})`);
     for (const [slug, n] of side) lines.push(`${n} ${name(slug)}`);
   }
   return lines.join("\n");

@@ -16,6 +16,7 @@ export interface NameIndex {
 
 export function buildNameIndex(view: MatchView): NameIndex {
   const byId = new Map<string, CardView>();
+  const slotOf = (id: string) => legendSlot(view, id);
   for (const p of Object.values(view.players)) {
     for (const cards of Object.values(p.zones)) {
       if (Array.isArray(cards)) for (const c of cards) byId.set(c.instanceId, c);
@@ -28,7 +29,8 @@ export function buildNameIndex(view: MatchView): NameIndex {
       const c = byId.get(id);
       if (!c) return "?";
       if (id.startsWith("gd_")) return c.zone === "gigArea" ? `${c.definitionId.toUpperCase()} (${c.power})` : c.definitionId.toUpperCase();
-      return c.cardName ?? (c.zone === "legendArea" ? "face-down Legend" : "face-down card");
+      // A face-down Legend has no other name than its place (as on the site: L1–L3).
+      return c.cardName ?? (c.zone === "legendArea" ? (slotOf(id) ? `face-down Legend ${slotOf(id)}` : "face-down Legend") : "face-down card");
     },
   };
 }
@@ -104,6 +106,11 @@ export function labelAction(move: string, args: Record<string, unknown> | undefi
       if (a.pass) return { label: "Decline", group: "choice" };
       const ids = Array.isArray(a.targetIds) ? (a.targetIds as string[]) : [];
       if (ids.length === 0) return { label: "Choose none", group: "choice" };
+      // Two Gigs (Padre: Man of the Cross, Peace Offering): the second is set to the first one's value.
+      if (ids.length === 2 && ids.every((i) => i.startsWith("gd_"))) {
+        const value = /\((\d+)\)/.exec(idx.name(ids[0]))?.[1];
+        if (value) return { label: `Set: ${idx.name(ids[1])} → ${value}`, group: "choice", cardId: ids[1] };
+      }
       return { label: ids.map((i) => idx.name(i)).join(", "), group: "choice", cardId: ids[0] };
     }
     case "resolveDiscardFromHand": {

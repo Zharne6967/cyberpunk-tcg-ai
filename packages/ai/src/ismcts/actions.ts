@@ -90,9 +90,10 @@ export function legalActions(state: MatchState, pid: PlayerId, prompt: PlayerPro
   if (prompt.status === "choice" && prompt.choice) {
     const choice = prompt.choice;
     const needsView = choice.type === "chooseTarget" && (choice.payload as { targetKind?: string }).targetKind === "gig";
+    const pairs = needsView ? gigCopyPairs(choice, state) : null;
     const list = dedupe([
       ...(needsView ? expandAtomicGigAdjust(choice, filterMatchView(state, pid)) : []),
-      ...enumerateChoiceActions(choice).map(strip),
+      ...(pairs ?? enumerateChoiceActions(choice).map(strip)),
     ]);
     if (list.length) return list;
     const forced = resolveChoiceByDefault(state, pid, prompt, rng);
@@ -105,6 +106,35 @@ export function legalActions(state: MatchState, pid: PlayerId, prompt: PlayerPro
     return dedupe(list.length ? list : all);
   }
   return [];
+}
+
+/**
+ * "Set a Gig to the same value as another Gig" (Padre: Man of the Cross, Peace Offering): the first die is
+ * copied onto the second, so the order matters. The engine lists unordered combinations, at most 24 — some
+ * pairs and one direction of each would never be searched. Every allowed ordered pair instead, one per kind
+ * (same owner, die type and value give the same result). null: not such a choice.
+ */
+function gigCopyPairs(choice: unknown, state: MatchState): Action[] | null {
+  const p = (choice as { payload?: { eligibleIds?: string[]; pairConstraint?: string; min?: number; max?: number; canDecline?: boolean } }).payload;
+  if (!p?.pairConstraint || p.min !== 2 || p.max !== 2) return null;
+  const ids = (p.eligibleIds ?? []).filter((id) => state.G.gigDice[id]);
+  const kind = (id: string) => {
+    const d = state.G.gigDice[id]!;
+    return `${d.ownerId as string}/${d.dieType}/${d.faceValue}`;
+  };
+  const out: Action[] = [];
+  const seen = new Set<string>();
+  for (const a of ids)
+    for (const b of ids) {
+      if (a === b) continue;
+      if (p.pairConstraint === "gig-copy-between-players" && state.G.gigDice[a]!.ownerId === state.G.gigDice[b]!.ownerId) continue;
+      const k = `${kind(a)}>${kind(b)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ move: "resolveEffectTarget", args: { targetIds: [a, b] } });
+    }
+  if (p.canDecline) out.push({ move: "resolveEffectTarget", args: { pass: true } });
+  return out.length ? out : null;
 }
 
 /** The engine's default resolver for a pending choice (used for scry and as a fallback). */

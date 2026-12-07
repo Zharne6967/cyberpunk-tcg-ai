@@ -9,3 +9,5 @@ coverage/
 .env.*
 extension/*.zip
 tools/sim/selfplay-samples.json
+tools/sim/selfplay-*.json
+packages/ai/src/ismcts/eval-model.candidate.json

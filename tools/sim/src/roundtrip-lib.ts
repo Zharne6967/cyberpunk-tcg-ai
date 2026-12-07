@@ -283,7 +283,7 @@ export function choiceRoundtrip(pool: Deck[], games: number, dump?: string): { c
             );
             if (m.missing.length || m.extra.length) {
               note(`choice options differ: ${what}`, `${what}: real ${m.missing.slice(0, 3).join(" ")} | read ${m.extra.slice(0, 3).join(" ")}`);
-              if (dump && !dumped[`od:${what}`]) dumped[`od:${what}`] = { ...detail(), read: back.map((a) => sig(conv.state, a)), readPending: conv.state.G.turnMetadata.pendingChoice };
+              if (dump && !dumped[`od:${what}`]) dumped[`od:${what}`] = { ...detail(), read: back.map((a) => sig(conv.state, a)), readPending: conv.state.G.turnMetadata.pendingChoice, prev: lastMain.snap, now: snap, seed: `ch-${g}-${step}` };
             }
           }
         }

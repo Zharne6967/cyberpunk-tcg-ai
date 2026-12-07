@@ -8,11 +8,12 @@ import type { SearchResult } from "../../packages/ai/src/ismcts/search.ts";
 
 declare const chrome: any;
 
-const cores = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
-const workers = Array.from({ length: cores }, () => new Worker("search-worker.js"));
+/** All the processor's threads but two (for the site and the browser), up to 16. */
+const cores = Math.max(1, Math.min(16, (navigator.hardwareConcurrency || 4) - 2));
 let job = 0;
-const waiting = new Map<number, { resolve: (r: SearchResult) => void; reject: (e: Error) => void }>();
-for (const w of workers)
+const waiting = new Map<number, { worker: number; resolve: (r: SearchResult) => void; reject: (e: Error) => void }>();
+function start(i: number): Worker {
+  const w = new Worker("search-worker.js");
   w.onmessage = (e: MessageEvent<{ id: number; result?: SearchResult; error?: string }>) => {
     const p = waiting.get(e.data.id);
     if (!p) return;
@@ -20,12 +21,30 @@ for (const w of workers)
     if (e.data.result) p.resolve(e.data.result);
     else p.reject(new Error(e.data.error ?? "search failed"));
   };
+  // A worker that fails (e.g. out of memory) answers nothing: its searches fail and a new one takes its place.
+  w.onerror = () => restart(i, "a search thread stopped");
+  return w;
+}
+const workers = Array.from({ length: cores }, (_, i) => start(i));
+function restart(i: number, why: string) {
+  workers[i]!.terminate();
+  for (const [id, p] of waiting)
+    if (p.worker === i) {
+      waiting.delete(id);
+      p.reject(new Error(why));
+    }
+  workers[i] = start(i);
+}
 
-function searchOn(w: Worker, cw: CoachWorld, opts: CoachOptions): Promise<SearchResult> {
+/** One worker's search; past the thinking time with a margin, that worker is replaced and its part dropped. */
+function searchOn(i: number, cw: CoachWorld, opts: CoachOptions): Promise<SearchResult> {
   const id = ++job;
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
-    w.postMessage({ id, cw, opts });
+    waiting.set(id, { worker: i, resolve, reject });
+    workers[i]!.postMessage({ id, cw, opts });
+    setTimeout(() => {
+      if (waiting.has(id)) restart(i, "a search thread took too long");
+    }, (opts.timeMs ?? 4000) + 8000);
   });
 }
 
@@ -33,11 +52,14 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; cw?: CoachWorld; opt
   if (msg?.type !== "offscreen-search" || !msg.cw || !msg.opts) return;
   const { cw, opts } = msg;
   const t0 = performance.now();
-  Promise.all(workers.map((w, i) => searchOn(w, cw, { ...opts, seed: `${opts.seed}-${i}` })))
-    .then((results) => {
+  Promise.allSettled(workers.map((_, i) => searchOn(i, cw, { ...opts, seed: `${opts.seed}-${i}` })))
+    .then((settled) => {
+      // The threads that finished (all of them, normally).
+      const results = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      if (!results.length) throw (settled[0] as PromiseRejectedResult | undefined)?.reason ?? new Error("search failed");
       const t1 = performance.now();
       const advice = coachAdviceFrom(cw, opts, results);
-      send({ ok: true, advice, cores, ms: { workers: Math.round(t1 - t0), merge: Math.round(performance.now() - t1) } });
+      send({ ok: true, advice, cores: results.length, ms: { workers: Math.round(t1 - t0), merge: Math.round(performance.now() - t1) } });
     })
     .catch((err) => send({ ok: false, error: String((err as Error)?.message ?? err) }));
   return true;
